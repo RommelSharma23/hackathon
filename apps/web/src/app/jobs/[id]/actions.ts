@@ -1,5 +1,6 @@
 'use server';
 
+import { closeJob } from '@/server/closeout';
 import { guardedRedirect } from '@/server/guarded';
 import { confirmPreview, createDecision, decideApproval, parseAssumptions, releaseJob, reopenJob } from '@/server/workflow';
 import { UserError } from '@/server/upload-csv';
@@ -55,6 +56,13 @@ export async function confirmPreviewAction(formData: FormData) {
   await run(formData, async (u) => {
     await confirmPreview({ jobId: jid(formData), actorId: u.id, proceedReason: String(formData.get('proceed_reason') ?? '') });
     return { notice: 'Preview confirmed. Ready to release.', next: `/jobs/${jid(formData)}/release` };
+  });
+}
+
+export async function closeAction(formData: FormData) {
+  await run(formData, async (u) => {
+    const r = await closeJob({ jobId: jid(formData), actorId: u.id });
+    return `Closed. ${r.clientActions} item${r.clientActions === 1 ? '' : 's'} for the client to fix.`;
   });
 }
 

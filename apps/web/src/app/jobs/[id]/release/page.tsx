@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { JobNav } from '@/components/job-nav';
+import { JobShell } from '@/components/job-shell';
 import { loadReleaseView } from '@/server/workflow';
 import { releaseAction, reopenAction } from '../actions';
 
@@ -15,49 +15,53 @@ export default async function Release({ params, searchParams }: { params: Promis
   const { job } = ctx;
 
   return (
-    <main className="mx-auto max-w-2xl space-y-5 p-6">
-      <JobNav jobId={id} current="release" status={job.status} />
+    <JobShell jobId={id} name={job.name} clientName={job.clients?.name} status={job.status} current="release">
       <header>
-        <h1 className="text-2xl font-semibold">Release: {job.name}</h1>
-        <p className="text-sm text-slate-600">{job.clients?.name}</p>
+        <h1 className="h-page">Release</h1>
+        <p className="lede mt-1">Send the approved records to print and keep the rest in the exceptions file.</p>
       </header>
 
-      {sp.error && <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{sp.error}</p>}
-      {sp.notice && <p role="status" className="rounded border border-green-300 bg-green-50 p-3 text-sm text-green-800">{sp.notice}</p>}
+      {sp.error && <p role="alert" className="notice error">{sp.error}</p>}
+      {sp.notice && <p role="status" className="notice ok">{sp.notice}</p>}
 
-      {release ? (
-        <section className="space-y-3 rounded border bg-white p-4 text-sm">
-          <h2 className="text-lg font-medium text-green-800">Released</h2>
-          <p>{release.released_count} record{release.released_count === 1 ? '' : 's'} sent to print; {release.held_count} held in the exceptions file.</p>
-          <p className="text-slate-600">Released {new Date(release.released_at).toLocaleString()}.</p>
-          <a href={`/jobs/${id}/release/download`} className="inline-block rounded bg-blue-600 px-4 py-2 text-white">Download output pack (.zip)</a>
-          <p className="text-xs text-slate-500">Contains clean.csv (mail these), exceptions.csv (held records and why) and audit-report.txt.</p>
-        </section>
-      ) : job.status === 'releasing' && plan && decision ? (
-        <section className="space-y-4 rounded border bg-white p-4 text-sm">
-          <p>
-            Ready to release. <strong>{plan.released.length}</strong> record{plan.released.length === 1 ? '' : 's'} go to print and{' '}
-            <strong>{plan.held.length}</strong> {plan.held.length === 1 ? 'is' : 'are'} held in the exceptions file.
+      <div className="max-w-2xl">
+        {release ? (
+          <section className="sheet space-y-4 text-sm">
+            <h2 className="h-sec" style={{ color: 'var(--green)' }}>Released</h2>
+            <dl className="ledger">
+              <div><dt>Sent to print</dt><dd>{release.released_count}</dd></div>
+              <div><dt>Held</dt><dd>{release.held_count}</dd></div>
+            </dl>
+            <p className="muted">Released {new Date(release.released_at).toLocaleString()}.</p>
+            <a href={`/jobs/${id}/release/download`} className="btn btn-primary">Download output pack (.zip)</a>
+            <p className="muted text-xs">Contains clean.csv (mail these), exceptions.csv (held records and why) and audit-report.txt.</p>
+          </section>
+        ) : job.status === 'releasing' && plan && decision ? (
+          <section className="sheet space-y-5 text-sm">
+            <p>
+              Ready to release. <strong>{plan.released.length}</strong> record{plan.released.length === 1 ? '' : 's'} go to print and{' '}
+              <strong>{plan.held.length}</strong> {plan.held.length === 1 ? 'is' : 'are'} held in the exceptions file.
+            </p>
+            <form action={releaseAction} className="space-y-3">
+              <input type="hidden" name="job_id" value={id} />
+              <input type="hidden" name="back" value={`/jobs/${id}/release`} />
+              <label className="flex items-center gap-2"><input type="checkbox" name="confirm" /> I have reviewed the preview and want to release this job.</label>
+              <button className="btn btn-go">Release now</button>
+            </form>
+            <form action={reopenAction} className="flex flex-wrap items-center gap-2 border-t border-[var(--rule)] pt-4">
+              <input type="hidden" name="job_id" value={id} />
+              <input type="hidden" name="back" value={`/jobs/${id}/release`} />
+              <input name="reason" required minLength={10} placeholder="Stop and send back: why? 10+ characters" className="field !w-80" />
+              <button className="btn btn-quiet btn-sm">Send back to Resolve</button>
+            </form>
+          </section>
+        ) : (
+          <p className="notice">
+            This job is <strong>{job.status.replace('_', ' ')}</strong> and isn&apos;t at the release step.{' '}
+            <Link className="linkish" href={`/jobs/${id}/${job.status === 'awaiting_approval' ? 'approve' : job.status === 'previewing' ? 'preview' : 'decide'}`}>Go to the current step</Link>.
           </p>
-          <form action={releaseAction} className="space-y-3">
-            <input type="hidden" name="job_id" value={id} />
-            <input type="hidden" name="back" value={`/jobs/${id}/release`} />
-            <label className="flex items-center gap-2"><input type="checkbox" name="confirm" /> I have reviewed the preview and want to release this job.</label>
-            <button className="rounded bg-green-700 px-4 py-2 text-white">Release now</button>
-          </form>
-          <form action={reopenAction} className="flex flex-wrap items-center gap-2">
-            <input type="hidden" name="job_id" value={id} />
-            <input type="hidden" name="back" value={`/jobs/${id}/release`} />
-            <input name="reason" required minLength={10} placeholder="Stop and send back: why? (10+ characters)" className="w-72 rounded border px-2 py-1" />
-            <button className="rounded border px-3 py-1">Send back to Resolve</button>
-          </form>
-        </section>
-      ) : (
-        <p className="rounded border bg-white p-4 text-sm">
-          This job is <strong>{job.status}</strong> and isn't at the release step.{' '}
-          <Link className="text-blue-700 underline" href={`/jobs/${id}/${job.status === 'awaiting_approval' ? 'approve' : job.status === 'previewing' ? 'preview' : 'decide'}`}>Go to the current step</Link>.
-        </p>
-      )}
-    </main>
+        )}
+      </div>
+    </JobShell>
   );
 }

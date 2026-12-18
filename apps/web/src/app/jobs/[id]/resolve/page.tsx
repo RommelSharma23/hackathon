@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { JobNav } from '@/components/job-nav';
+import { JobShell } from '@/components/job-shell';
 import { db } from '@/server/supabase';
 import { loadIssues, type ResolveIssue } from '@/server/resolve';
 import { acceptSuggestion, recheck, saveRecord, waive } from './actions';
@@ -8,11 +8,6 @@ import { acceptSuggestion, recheck, saveRecord, waive } from './actions';
 export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 20;
-const SEV_STYLE = {
-  blocker: 'bg-red-100 text-red-800',
-  warning: 'bg-amber-100 text-amber-800',
-  info: 'bg-sky-100 text-sky-800',
-} as const;
 const STATUSES = ['open', 'fixed', 'waived', 'all'] as const;
 const SEVERITIES = ['all', 'blocker', 'warning', 'info'] as const;
 
@@ -58,61 +53,65 @@ export default async function Resolve({ params, searchParams }: { params: Promis
   const editable = ['summary', 'resolving', 'rechecking', 'deciding'].includes(job.status);
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-6">
-      <JobNav jobId={id} current="resolve" status={job.status} />
+    <JobShell jobId={id} name={job.name} clientName={job.clients?.name} status={job.status} current="resolve">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Resolve: {job.name}</h1>
-          <p className="text-sm text-slate-600">
-            {job.clients?.name} · status: {job.status} · health {job.health_score ?? '–'}
-            {job.health_score_after !== null && <> → <strong>{job.health_score_after}</strong> after re-check</>}
+          <h1 className="h-page">Resolve</h1>
+          <p className="lede mt-1">
+            Health {job.health_score ?? '–'}
+            {job.health_score_after !== null && (
+              <>
+                {' '}
+                and <strong className="text-[var(--key)]">{job.health_score_after}</strong> after the last re-check
+              </>
+            )}
+            . Fix a value, apply a suggestion, or waive an issue with a reason.
           </p>
         </div>
         {editable && (
           <form action={recheck}>
             <input type="hidden" name="job_id" value={id} />
             <input type="hidden" name="back" value={here} />
-            <button className="rounded bg-blue-600 px-4 py-2 text-sm text-white">Re-check edited records</button>
+            <button className="btn btn-primary">Re-check edited records</button>
           </form>
         )}
       </header>
 
-      {sp.error && <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{sp.error}</p>}
-      {sp.notice && <p role="status" className="rounded border border-green-300 bg-green-50 p-3 text-sm text-green-800">{sp.notice}</p>}
+      {sp.error && <p role="alert" className="notice error">{sp.error}</p>}
+      {sp.notice && <p role="status" className="notice ok">{sp.notice}</p>}
 
-      <section className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-        <span>
-          Status:{' '}
+      <nav className="flex flex-wrap items-center gap-x-8 gap-y-2 text-sm" aria-label="Filters">
+        <span className="flex flex-wrap items-center gap-1">
+          <span className="muted mr-1">Status</span>
           {STATUSES.map((s) => (
-            <Link key={s} href={qs({ status: s, page: '1' })} className={`mr-2 ${s === status ? 'font-semibold underline' : 'text-blue-700'}`}>
-              {s}{s !== 'all' && ` (${count(s)})`}
+            <Link key={s} href={qs({ status: s, page: '1' })} className={`pill ${s === status ? 'on' : ''}`}>
+              {s}
+              {s !== 'all' && <span className="muted"> {count(s)}</span>}
             </Link>
           ))}
         </span>
-        <span>
-          Severity:{' '}
+        <span className="flex flex-wrap items-center gap-1">
+          <span className="muted mr-1">Severity</span>
           {SEVERITIES.map((s) => (
-            <Link key={s} href={qs({ severity: s, page: '1' })} className={`mr-2 ${s === severity ? 'font-semibold underline' : 'text-blue-700'}`}>
+            <Link key={s} href={qs({ severity: s, page: '1' })} className={`pill ${s === severity ? 'on' : ''}`}>
               {s}
             </Link>
           ))}
         </span>
-      </section>
+      </nav>
 
       {fileLevel.length > 0 && (
-        <section className="rounded border border-red-300 bg-red-50 p-4 text-sm">
-          <h2 className="mb-2 font-medium text-red-900">File-level problems</h2>
-          <ul className="list-disc pl-5">
+        <section className="notice error">
+          <h2 className="font-semibold">File-level problems</h2>
+          <ul className="mt-1 list-disc pl-5">
             {fileLevel.map((i) => <li key={i.id}>{i.message}</li>)}
           </ul>
-          <p className="mt-2 text-red-900">These affect the whole file. Ask the client for a corrected file.</p>
+          <p className="mt-2">These affect the whole file. Ask the client for a corrected file.</p>
         </section>
       )}
 
       {shown.length === 0 ? (
-        <p className="rounded border bg-white p-4 text-sm text-slate-600">
-          {status === 'open' ? 'No open issues match. Nothing left to resolve.' : 'No issues match this filter.'}
-        </p>
+        <p className="notice ok">{status === 'open' ? 'No open issues match. Nothing left to resolve.' : 'No issues match this filter.'}</p>
       ) : (
         shown.map((issues) => {
           const rec = issues[0]!.records!;
@@ -120,43 +119,44 @@ export default async function Resolve({ params, searchParams }: { params: Promis
           const openFields = new Set(issues.filter((i) => i.status === 'open').map((i) => i.field));
           const back = `${here}#record-${recordId}`;
           return (
-            <article key={recordId} id={`record-${recordId}`} className="space-y-3 rounded border bg-white p-4">
-              <h2 className="font-medium">Row {rec.row_number}</h2>
+            <article key={recordId} id={`record-${recordId}`} className="sheet space-y-4">
+              <h2 className="h-sec">Row {rec.row_number}</h2>
 
-              <form action={saveRecord} className="space-y-2">
+              <form action={saveRecord} className="space-y-3">
                 <input type="hidden" name="job_id" value={id} />
                 <input type="hidden" name="record_id" value={recordId} />
                 <input type="hidden" name="back" value={back} />
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
                   {Object.entries(rec.data).map(([field, value]) => (
-                    <label key={field} className="flex flex-col gap-0.5 text-xs text-slate-600">
+                    <label key={field} className="label">
                       {field}
                       <input
                         name={`f_${field}`}
                         defaultValue={String(value ?? '')}
                         disabled={!editable}
-                        className={`rounded border px-2 py-1 text-sm text-slate-900 ${openFields.has(field) ? 'border-red-400 bg-red-50' : ''}`}
+                        className="field"
+                        data-flag={openFields.has(field) ? 'open' : undefined}
                       />
                     </label>
                   ))}
                 </div>
-                {editable && <button className="rounded bg-slate-800 px-3 py-1 text-sm text-white">Save changes</button>}
+                {editable && <button className="btn btn-dark btn-sm">Save changes</button>}
               </form>
 
-              <ul className="space-y-3 border-t pt-3 text-sm">
+              <ul className="space-y-4 border-t border-[var(--rule)] pt-4 text-sm">
                 {issues.map((i) => {
                   const waiver = Array.isArray(i.waivers) ? i.waivers[0] : i.waivers;
                   return (
-                    <li key={i.id} className="space-y-1">
+                    <li key={i.id} className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded px-1.5 py-0.5 text-xs ${SEV_STYLE[i.severity]}`}>{i.severity}</span>
-                        <span className="text-xs text-slate-500">{i.rules?.rule_code}</span>
+                        <span className={`tag ${i.severity}`}>{i.severity}</span>
+                        <span className="muted text-xs">{i.rules?.rule_code}</span>
                         <span>{i.message}</span>
-                        {i.status !== 'open' && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{i.status}</span>}
-                        {i.detected_in === 'recheck' && <span className="rounded bg-purple-100 px-1.5 py-0.5 text-xs text-purple-800">new in re-check</span>}
+                        {i.status !== 'open' && <span className="tag ok">{i.status}</span>}
+                        {i.detected_in === 'recheck' && <span className="tag info">new in re-check</span>}
                       </div>
-                      {i.rules?.message && <p className="text-xs text-slate-500">Why flagged: {i.rules.message}</p>}
-                      {waiver && <p className="text-xs text-slate-500">Waived: {waiver.reason}</p>}
+                      {i.rules?.message && <p className="muted text-xs">Why flagged: {i.rules.message}</p>}
+                      {waiver && <p className="muted text-xs">Waived: {waiver.reason}</p>}
                       {i.status === 'open' && editable && (
                         <div className="flex flex-wrap items-center gap-3">
                           {i.suggested_fix && (
@@ -164,17 +164,17 @@ export default async function Resolve({ params, searchParams }: { params: Promis
                               <input type="hidden" name="job_id" value={id} />
                               <input type="hidden" name="issue_id" value={i.id} />
                               <input type="hidden" name="back" value={back} />
-                              <button className="rounded border border-green-600 px-2 py-0.5 text-xs text-green-800">
-                                Apply: {Object.entries(i.suggested_fix).map(([f, v]) => `${f} → ${v}`).join(', ')}
+                              <button className="btn btn-quiet btn-sm">
+                                Apply {Object.entries(i.suggested_fix).map(([f, v]) => `${f}: ${v}`).join(', ')}
                               </button>
                             </form>
                           )}
-                          <form action={waive} className="flex items-center gap-1">
+                          <form action={waive} className="flex items-center gap-2">
                             <input type="hidden" name="job_id" value={id} />
                             <input type="hidden" name="issue_id" value={i.id} />
                             <input type="hidden" name="back" value={back} />
-                            <input name="reason" required minLength={10} placeholder="Reason to waive (10+ characters)" className="w-64 rounded border px-2 py-0.5 text-xs" />
-                            <button className="rounded border px-2 py-0.5 text-xs">Waive</button>
+                            <input name="reason" required minLength={10} placeholder="Reason to waive, 10+ characters" className="field !w-72 !py-1 text-xs" />
+                            <button className="btn btn-quiet btn-sm">Waive</button>
                           </form>
                         </div>
                       )}
@@ -188,12 +188,12 @@ export default async function Resolve({ params, searchParams }: { params: Promis
       )}
 
       {pages > 1 && (
-        <nav className="flex items-center gap-3 text-sm">
-          {page > 1 && <Link href={qs({ page: String(page - 1) })} className="text-blue-700 underline">← Previous</Link>}
-          <span>Page {page} of {pages}</span>
-          {page < pages && <Link href={qs({ page: String(page + 1) })} className="text-blue-700 underline">Next →</Link>}
+        <nav className="flex items-center gap-4 text-sm">
+          {page > 1 && <Link href={qs({ page: String(page - 1) })} className="linkish">Previous</Link>}
+          <span className="muted">Page {page} of {pages}</span>
+          {page < pages && <Link href={qs({ page: String(page + 1) })} className="linkish">Next</Link>}
         </nav>
       )}
-    </main>
+    </JobShell>
   );
 }
