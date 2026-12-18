@@ -68,7 +68,8 @@ export async function loadRuleset(rulebookVersionId: string): Promise<{
 }> {
   const sb = db();
   const ruleRows = must(
-    await sb.from('rules').select('*').eq('rulebook_version_id', rulebookVersionId).eq('review_status', 'approved'),
+    // 'edited' means a person changed an extracted rule and it is live, same as the conflict check assumes.
+    await sb.from('rules').select('*').eq('rulebook_version_id', rulebookVersionId).in('review_status', ['approved', 'edited']),
   ) as RuleRow[];
   const lists = must(
     await sb.from('reference_lists').select('name, items').eq('rulebook_version_id', rulebookVersionId),

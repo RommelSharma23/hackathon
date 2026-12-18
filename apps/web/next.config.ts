@@ -12,7 +12,7 @@ if (existsSync(rootEnv)) {
 }
 
 const config: NextConfig = {
-  transpilePackages: ['@mailqa/rules-engine'],
+  transpilePackages: ['@mailqa/rules-engine', '@mailqa/job-logic'],
   experimental: { serverActions: { bodySizeLimit: '10mb' } },
 };
 

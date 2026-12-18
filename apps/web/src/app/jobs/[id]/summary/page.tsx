@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { JobNav } from '@/components/job-nav';
 import { db, fetchAll, must } from '@/server/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -70,9 +71,7 @@ export default async function Summary({ params }: { params: Promise<{ id: string
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-6">
-      <Link href="/dashboard" className="text-sm text-blue-700 underline">
-        ← Dashboard
-      </Link>
+      <JobNav jobId={id} current="summary" status={job.status} />
       <header>
         <h1 className="text-2xl font-semibold">{job.name}</h1>
         <p className="text-sm text-slate-600">

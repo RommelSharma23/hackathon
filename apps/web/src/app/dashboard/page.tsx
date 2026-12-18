@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { nextStepPath } from '@/lib/format';
 import { getActingUser, isActingLocked, listUsers } from '@/server/acting-as';
 import { db, must } from '@/server/supabase';
 import { actAs, uploadCsv } from './actions';
@@ -32,7 +33,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <main className="mx-auto max-w-5xl space-y-8 p-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Mail Data QA</h1>
+        <div className="flex items-baseline gap-6">
+          <h1 className="text-2xl font-semibold">Mail Data QA</h1>
+          <Link href="/flow-design" className="text-sm text-blue-700 underline">Flow design</Link>
+        </div>
         {isActingLocked ? (
           <p className="text-sm text-slate-600">
             Acting as <strong>{user ? `${user.full_name} (${user.role})` : 'no admin user found'}</strong>
@@ -109,7 +113,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     )}
                   </td>
                   <td className="p-2">{j.clients?.name}</td>
-                  <td className="p-2">{j.status}</td>
+                  <td className="p-2">
+                    <Link className="text-blue-700 underline" href={nextStepPath(j.id, j.status)}>{j.status}</Link>
+                  </td>
                   <td className="p-2 text-right">{j.record_count ?? '–'}</td>
                   <td className="p-2 text-right">{j.flagged_count ?? '–'}</td>
                   <td className="p-2 text-right">{j.health_score ?? '–'}</td>

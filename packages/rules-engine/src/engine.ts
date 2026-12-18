@@ -1,5 +1,5 @@
 import { checks } from './checks';
-import type { CheckContext, Condition, Issue, MappingRule, RecordData, ValidationRule } from './types';
+import type { CheckContext, CheckType, Condition, Issue, MappingRule, RecordData, ValidationRule } from './types';
 
 export class UnsupportedCheckError extends Error {
   constructor(public ruleCode: string, public checkType: string) {
@@ -11,6 +11,17 @@ export class InvalidRuleParamsError extends Error {
   constructor(public ruleCode: string, detail: string) {
     super(`Rule ${ruleCode}: invalid params: ${detail}`);
   }
+}
+
+/** Check types that can actually run today (the rest are in the schema but not built). */
+export const IMPLEMENTED_CHECK_TYPES = Object.keys(checks) as CheckType[];
+
+/** null when the params are valid for this check type, otherwise a readable reason. */
+export function validateRuleParams(checkType: CheckType, params: unknown): string | null {
+  const check = checks[checkType];
+  if (!check) return `Check type "${checkType}" is not implemented yet, so a job using this rule would fail.`;
+  const r = check.schema.safeParse(params ?? {});
+  return r.success ? null : r.error.issues.map((i) => `${i.path.join('.') || 'params'}: ${i.message}`).join('; ');
 }
 
 const titleCase = (s: string) => s.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase());

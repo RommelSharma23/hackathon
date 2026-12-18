@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { JobNav } from '@/components/job-nav';
 import { db } from '@/server/supabase';
 import { loadIssues, type ResolveIssue } from '@/server/resolve';
 import { acceptSuggestion, recheck, saveRecord, waive } from './actions';
@@ -58,10 +59,7 @@ export default async function Resolve({ params, searchParams }: { params: Promis
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-6">
-      <nav className="flex gap-4 text-sm">
-        <Link href="/dashboard" className="text-blue-700 underline">← Dashboard</Link>
-        <Link href={`/jobs/${id}/summary`} className="text-blue-700 underline">Summary</Link>
-      </nav>
+      <JobNav jobId={id} current="resolve" status={job.status} />
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Resolve: {job.name}</h1>

@@ -6,6 +6,12 @@ export type CheckType =
   | 'allowed_values' | 'range' | 'date' | 'cross_field' | 'sum_check'
   | 'unique' | 'lookup' | 'address' | 'pii' | 'trailer_total' | 'template_match';
 
+export const ALL_CHECK_TYPES: CheckType[] = [
+  'required', 'not_placeholder', 'format', 'length', 'data_type',
+  'allowed_values', 'range', 'date', 'cross_field', 'sum_check',
+  'unique', 'lookup', 'address', 'pii', 'trailer_total', 'template_match',
+];
+
 /** Field values of one record, keyed by template field name. */
 export type RecordData = Record<string, string | null | undefined>;
 
