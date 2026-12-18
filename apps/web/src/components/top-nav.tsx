@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 
 const LINKS = [
   ['/dashboard', 'Dashboard'],
+  ['/exceptions', 'Exceptions'],
   ['/flow-design', 'Flow design'],
 ] as const;
 

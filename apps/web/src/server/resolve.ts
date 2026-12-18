@@ -34,10 +34,14 @@ export async function editRecord(args: {
   source?: 'manual' | 'address_suggestion';
   issueId?: number | null;
   accepted?: boolean | null;
+  /** The exceptions queue edits held records of jobs that are already released, which is otherwise refused. */
+  exception?: boolean;
 }): Promise<number> {
   const { jobId, recordId, changes, actorId, source = 'manual', issueId = null, accepted = null } = args;
   const sb = db();
-  const job = await requireEditableJob(jobId);
+  const job = args.exception
+    ? { status: 'released' }
+    : await requireEditableJob(jobId);
 
   const rec = (await sb.from('records').select('id, job_id, data').eq('id', recordId).maybeSingle()).data as
     | { id: number; job_id: string; data: RecordData }
@@ -78,7 +82,7 @@ export async function editRecord(args: {
 }
 
 /** Apply the fix an issue suggests (e.g. an address option). */
-export async function applySuggestion(args: { jobId: string; issueId: number; actorId: string }) {
+export async function applySuggestion(args: { jobId: string; issueId: number; actorId: string; exception?: boolean }) {
   const issue = (await db().from('issues').select('id, job_id, record_id, status, suggested_fix').eq('id', args.issueId).maybeSingle()).data as
     | { id: number; job_id: string; record_id: number | null; status: string; suggested_fix: Record<string, string> | null }
     | null;
@@ -93,6 +97,7 @@ export async function applySuggestion(args: { jobId: string; issueId: number; ac
     source: 'address_suggestion',
     issueId: issue.id,
     accepted: true,
+    exception: args.exception,
   });
 }
 

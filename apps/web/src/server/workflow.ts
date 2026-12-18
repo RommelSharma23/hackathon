@@ -336,7 +336,7 @@ export async function decideApproval(args: { jobId: string; approvalId: string; 
 
 // ------------------------------------------------------------ step 7: preview
 
-async function templateFields(templateVersionId: string): Promise<TemplateFieldInfo[]> {
+export async function templateFields(templateVersionId: string): Promise<TemplateFieldInfo[]> {
   const rows = must(
     await db().from('template_fields').select('field_name, required, is_address').eq('template_version_id', templateVersionId).order('field_name'),
   ) as { field_name: string; required: boolean; is_address: boolean }[];
@@ -380,7 +380,7 @@ export async function confirmPreview(args: { jobId: string; actorId: string; pro
  * mapping rules), then any template fields that no mapping fills. Template fields are
  * stored alphabetically, which is not an order anyone wants in a print file.
  */
-async function outputColumns(jobId: string, rulebookVersionId: string, fields: TemplateFieldInfo[], sample: Record<string, unknown>): Promise<string[]> {
+export async function outputColumns(jobId: string, rulebookVersionId: string, fields: TemplateFieldInfo[], sample: Record<string, unknown>): Promise<string[]> {
   const sb = db();
   const file = (await sb.from('job_files').select('column_headers').eq('job_id', jobId).maybeSingle()).data as { column_headers: string[] | null } | null;
   const maps = must(
