@@ -1,0 +1,16 @@
+{
+  "name": "mail-qa",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "test": "pnpm -r test",
+    "db:reset": "supabase db reset",
+    "db:types": "supabase gen types typescript --local > packages/db-types/database.ts"
+  },
+  "devDependencies": {
+    "supabase": "^2.0.0",
+    "typescript": "^5.6.0"
+  }
+}

@@ -1,0 +1,7 @@
+first_name,last_name,addr1,city,state,pin,account_no,amount_due
+asha,rao,12 Main Rd,Delhi,DL,110001,1234567890,1500.00
+NULL,singh,4 Park St,Mumbai,MH,400001,2234567891,820.50
+meera,iyer,9 Lake View,Bengaluru,KA,011001,3234567892,99.00
+ravi,kumar,77 Hill Road,Chennai,TN,600001,4111111111111111,310.00
+sana,khan,5 Garden Lane,Bengaluru,DL,560001,5234567893,45.25
+[FIRST_NAME],das,,Delhi,DL,110001,6234567894,12.00
