@@ -8,11 +8,13 @@ import {
   discardDraft,
   publishDraft,
   removeTemplateField,
+  reviewRule,
   saveReferenceList,
   saveRule,
   startDraft,
   uploadTemplateFile,
 } from '@/server/flow-design';
+import { extractRulesFromPdf } from '@/server/extract-rules';
 import { UserError } from '@/server/upload-csv';
 
 const run = (formData: FormData, fn: Parameters<typeof guardedRedirect>[1]['fn']) => {
@@ -55,6 +57,28 @@ export async function deleteRuleAction(formData: FormData) {
   await run(formData, async (u) => {
     await deleteRule({ versionId: versionId(formData), ruleId: String(formData.get('rule_id')), actorId: u.id });
     return 'Rule deleted.';
+  });
+}
+
+export async function extractRulesAction(formData: FormData) {
+  await run(formData, async (u) => {
+    const file = formData.get('file');
+    if (!(file instanceof File)) throw new UserError('Choose a PDF file.');
+    const r = await extractRulesFromPdf({ versionId: versionId(formData), file, actorId: u.id });
+    const skipped = r.skipped.length
+      ? ` ${r.skipped.length} left out: ${r.skipped.slice(0, 3).map((s) => `${s.name} (${s.reason})`).join('; ')}${r.skipped.length > 3 ? '; …' : ''}`
+      : '';
+    if (r.added.length === 0) return `No usable rules were found in that PDF.${skipped}`;
+    return `${r.added.length} rule${r.added.length === 1 ? '' : 's'} added as pending. Review each one below; pending rules do not run.${skipped}`;
+  });
+}
+
+export async function reviewRuleAction(formData: FormData) {
+  await run(formData, async (u) => {
+    const verdict = String(formData.get('verdict'));
+    if (verdict !== 'approved' && verdict !== 'rejected') throw new UserError('Choose approve or reject.');
+    await reviewRule({ versionId: versionId(formData), ruleId: String(formData.get('rule_id')), verdict, actorId: u.id });
+    return verdict === 'approved' ? 'Rule approved. It will run once this draft is published.' : 'Rule rejected. It will not run.';
   });
 }
 

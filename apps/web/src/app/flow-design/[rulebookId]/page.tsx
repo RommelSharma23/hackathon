@@ -7,8 +7,10 @@ import {
   deleteListAction,
   deleteRuleAction,
   discardDraftAction,
+  extractRulesAction,
   publishAction,
   removeFieldAction,
+  reviewRuleAction,
   saveListAction,
   startDraftAction,
   uploadTemplateAction,
@@ -197,6 +199,21 @@ export default async function RulebookPage({
               <div className="body space-y-3">
                 {editing ? (
                   <>
+                    {r.review_status === 'pending' && (
+                      <div className="notice warn space-y-2">
+                        <p className="font-semibold">Waiting for your review. It does not run until approved.</p>
+                        {r.source_quote && (
+                          <p>
+                            The document says{r.source_page ? ` (page ${r.source_page}${r.source_ref ? `, ${r.source_ref}` : ''})` : ''}: “{r.source_quote}”
+                          </p>
+                        )}
+                        <form action={reviewRuleAction} className="flex gap-2">
+                          {hidden({ rule_id: r.id })}
+                          <button name="verdict" value="approved" className="btn btn-go btn-sm">Approve</button>
+                          <button name="verdict" value="rejected" className="btn btn-danger btn-sm">Reject</button>
+                        </form>
+                      </div>
+                    )}
                     <RuleForm rulebookId={rulebookId} versionId={current!.id} back={back} rule={r} />
                     <form action={deleteRuleAction}>
                       {hidden({ rule_id: r.id })}
@@ -213,6 +230,21 @@ export default async function RulebookPage({
               </div>
             </details>
           ))}
+          {editing && (
+            <details className="disclose">
+              <summary className="font-semibold">Read rules from a client&apos;s PDF</summary>
+              <form action={extractRulesAction} className="body space-y-3 text-sm">
+                {hidden()}
+                <p className="muted">
+                  The PDF is sent to Gemini, which proposes rules with the page and the exact words they came from. They are added as pending, so nothing runs until you approve it.
+                  Only requirements the checker can run are kept. Check each quote against the document.
+                </p>
+                <input type="file" name="file" accept="application/pdf,.pdf" required />
+                <div><button className="btn btn-primary">Read the PDF</button></div>
+                <p className="muted text-xs">Takes up to a minute or two. Up to 15 MB.</p>
+              </form>
+            </details>
+          )}
           {editing && (
             <details className="disclose">
               <summary className="font-semibold">Add a rule</summary>

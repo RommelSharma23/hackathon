@@ -275,6 +275,21 @@ export async function deleteRule(args: { versionId: string; ruleId: string; acto
   await audit(args.actorId, 'rule.deleted', 'rule', args.ruleId, null, null);
 }
 
+/** Quick approve or reject for a rule that came from the PDF reader (or anywhere else). */
+export async function reviewRule(args: { versionId: string; ruleId: string; verdict: 'approved' | 'rejected'; actorId: string }) {
+  await requireDraft(args.versionId);
+  const res = await db()
+    .from('rules')
+    .update({ review_status: args.verdict, reviewed_by: args.actorId, reviewed_at: new Date().toISOString() })
+    .eq('id', args.ruleId)
+    .eq('rulebook_version_id', args.versionId)
+    .select('id')
+    .maybeSingle();
+  if (res.error) throw new Error(res.error.message);
+  if (!res.data) throw new UserError('That rule no longer exists.');
+  await audit(args.actorId, `rule.${args.verdict}`, 'rule', args.ruleId, null, null);
+}
+
 export async function saveReferenceList(args: { versionId: string; name: string; itemsJson: string; actorId: string }) {
   await requireDraft(args.versionId);
   const name = args.name.trim();
