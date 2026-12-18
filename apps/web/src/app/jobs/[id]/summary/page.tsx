@@ -90,6 +90,10 @@ export default async function Summary({ params }: { params: Promise<{ id: string
         </p>
       )}
 
+      <Link href={`/jobs/${id}/resolve`} className="inline-block rounded bg-blue-600 px-4 py-2 text-sm text-white">
+        Resolve flagged records →
+      </Link>
+
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Stat label="Health score" value={<span className={scoreColor}>{job.health_score ?? '–'}</span>} />
         <Stat label="Records" value={job.record_count ?? '–'} />

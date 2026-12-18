@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getActingUser, listUsers } from '@/server/acting-as';
+import { getActingUser, isActingLocked, listUsers } from '@/server/acting-as';
 import { db, must } from '@/server/supabase';
 import { actAs, uploadCsv } from './actions';
 
@@ -33,20 +33,26 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <main className="mx-auto max-w-5xl space-y-8 p-6">
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Mail Data QA</h1>
-        <form action={actAs} className="flex items-center gap-2 text-sm">
-          <label htmlFor="user_id">Acting as</label>
-          <select id="user_id" name="user_id" defaultValue={user?.id ?? ''} className="rounded border bg-white px-2 py-1">
-            <option value="" disabled>
-              Choose…
-            </option>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.full_name} ({u.role})
+        {isActingLocked ? (
+          <p className="text-sm text-slate-600">
+            Acting as <strong>{user ? `${user.full_name} (${user.role})` : 'no admin user found'}</strong>
+          </p>
+        ) : (
+          <form action={actAs} className="flex items-center gap-2 text-sm">
+            <label htmlFor="user_id">Acting as</label>
+            <select id="user_id" name="user_id" defaultValue={user?.id ?? ''} className="rounded border bg-white px-2 py-1">
+              <option value="" disabled>
+                Choose…
               </option>
-            ))}
-          </select>
-          <button className="rounded bg-slate-800 px-3 py-1 text-white">Switch</button>
-        </form>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.full_name} ({u.role})
+                </option>
+              ))}
+            </select>
+            <button className="rounded bg-slate-800 px-3 py-1 text-white">Switch</button>
+          </form>
+        )}
       </header>
 
       {error && <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>}

@@ -7,3 +7,5 @@ dist/
 supabase/.branches/
 supabase/.temp/
 *.log
+*.tsbuildinfo
+next-env.d.ts

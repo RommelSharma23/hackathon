@@ -2,6 +2,7 @@ import 'server-only';
 import {
   applyMapping,
   runValidation,
+  type CheckContext,
   type MappingRule,
   type RecordData,
   type Severity,
@@ -9,7 +10,7 @@ import {
 } from '@mailqa/rules-engine';
 import { db, must } from './supabase';
 
-const SEVERITY_WEIGHT: Record<Severity, number> = { blocker: 1, warning: 0.4, info: 0.1 };
+export const SEVERITY_WEIGHT: Record<Severity, number> = { blocker: 1, warning: 0.4, info: 0.1 };
 
 interface RuleRow {
   id: string;
@@ -59,6 +60,47 @@ function profileColumns(headers: string[], rows: Record<string, string>[], jobId
   });
 }
 
+/** The approved rules and reference lists of one rulebook version, ready for the engine. */
+export async function loadRuleset(rulebookVersionId: string): Promise<{
+  mappingRules: MappingRule[];
+  validationRules: ValidationRule[];
+  ctx: CheckContext;
+}> {
+  const sb = db();
+  const ruleRows = must(
+    await sb.from('rules').select('*').eq('rulebook_version_id', rulebookVersionId).eq('review_status', 'approved'),
+  ) as RuleRow[];
+  const lists = must(
+    await sb.from('reference_lists').select('name, items').eq('rulebook_version_id', rulebookVersionId),
+  ) as { name: string; items: Record<string, string> }[];
+
+  return {
+    mappingRules: ruleRows
+      .filter((r) => r.kind === 'mapping')
+      .map((r) => ({
+        ruleCode: r.rule_code,
+        sourceColumn: r.source_column!,
+        targetField: r.target_field!,
+        transform: r.transform,
+      })),
+    validationRules: ruleRows
+      .filter((r) => r.kind === 'validation')
+      .map((r) => ({
+        id: r.id,
+        ruleCode: r.rule_code,
+        name: r.name,
+        fields: r.fields,
+        checkType: r.check_type!,
+        params: r.params,
+        condition: r.condition,
+        severity: r.severity,
+        action: r.action,
+        message: r.message,
+      })),
+    ctx: { referenceLists: Object.fromEntries(lists.map((l) => [l.name, l.items])) },
+  };
+}
+
 /**
  * Step 2 (automatic checks): map CSV rows onto template fields, run every approved
  * rule in the job's rulebook version, store records / issues / profiles, set the
@@ -73,45 +115,11 @@ export async function runChecks(jobId: string, headers: string[], rows: Record<s
 
   await sb.from('jobs').update({ status: 'checking' }).eq('id', jobId);
 
-  const ruleRows = must(
-    await sb
-      .from('rules')
-      .select('*')
-      .eq('rulebook_version_id', job.rulebook_version_id)
-      .eq('review_status', 'approved'),
-  ) as RuleRow[];
-  const lists = must(
-    await sb.from('reference_lists').select('name, items').eq('rulebook_version_id', job.rulebook_version_id),
-  ) as { name: string; items: Record<string, string> }[];
-
-  const mappingRules: MappingRule[] = ruleRows
-    .filter((r) => r.kind === 'mapping')
-    .map((r) => ({
-      ruleCode: r.rule_code,
-      sourceColumn: r.source_column!,
-      targetField: r.target_field!,
-      transform: r.transform,
-    }));
-  const validationRules: ValidationRule[] = ruleRows
-    .filter((r) => r.kind === 'validation')
-    .map((r) => ({
-      id: r.id,
-      ruleCode: r.rule_code,
-      name: r.name,
-      fields: r.fields,
-      checkType: r.check_type!,
-      params: r.params,
-      condition: r.condition,
-      severity: r.severity,
-      action: r.action,
-      message: r.message,
-    }));
+  const { mappingRules, validationRules, ctx } = await loadRuleset(job.rulebook_version_id);
 
   // Run first: a bad rule throws here, before anything is written for this job.
   const mapped = rows.map((row, i) => ({ rowNumber: i + 1, data: applyMapping(row, mappingRules) as RecordData }));
-  const issues = runValidation(mapped, validationRules, {
-    referenceLists: Object.fromEntries(lists.map((l) => [l.name, l.items])),
-  });
+  const issues = runValidation(mapped, validationRules, ctx);
 
   // Template mismatch: the rulebook maps a CSV column that isn't in the file.
   const missingColumns = mappingRules.filter((m) => !headers.includes(m.sourceColumn));

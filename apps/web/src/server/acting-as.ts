@@ -16,13 +16,21 @@ export async function listUsers(): Promise<ActingUser[]> {
   ) as ActingUser[];
 }
 
-/** The person chosen in the "Acting as" list (no login yet). Null until one is picked. */
+/**
+ * TEMPORARY: everyone acts as the first active admin until the "Acting as" list is
+ * wanted again. Set to null to go back to the cookie-based choice below.
+ */
+const LOCKED_ROLE: ActingUser['role'] | null = 'admin';
+
+/** The person acting right now (no login yet). Null if nobody is chosen / no matching user. */
 export async function getActingUser(): Promise<ActingUser | null> {
-  const id = (await cookies()).get(COOKIE)?.value;
-  if (!id) return null;
   const users = await listUsers();
-  return users.find((u) => u.id === id) ?? null;
+  if (LOCKED_ROLE) return users.find((u) => u.role === LOCKED_ROLE) ?? null;
+  const id = (await cookies()).get(COOKIE)?.value;
+  return id ? (users.find((u) => u.id === id) ?? null) : null;
 }
+
+export const isActingLocked = LOCKED_ROLE !== null;
 
 export async function setActingUserId(id: string) {
   (await cookies()).set(COOKIE, id, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
