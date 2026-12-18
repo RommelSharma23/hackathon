@@ -3,6 +3,7 @@ import Papa from 'papaparse';
 import { runValidation, type RecordData, type Severity } from '@mailqa/rules-engine';
 import type { ActingUser } from './acting-as';
 import { applySuggestion, editRecord } from './resolve';
+import { REQUIRE_SECOND_APPROVER } from './policy';
 import { loadRuleset } from './run-checks';
 import { db, fetchAll, must } from './supabase';
 import { UserError } from './upload-csv';
@@ -85,7 +86,7 @@ async function issuesFor(recordIds: number[]): Promise<IssueRow[]> {
 
 /** Why a record can't be released yet. Sensitive-data records need the full approval path, so they never go through here. */
 function notReadyReason(rows: IssueRow[]): string | null {
-  if (rows.some((i) => i.rules?.check_type === 'pii' && (i.status === 'open' || i.status === 'waived')))
+  if (REQUIRE_SECOND_APPROVER && rows.some((i) => i.rules?.check_type === 'pii' && (i.status === 'open' || i.status === 'waived')))
     return 'It had a sensitive-data issue, which needs a second approver, so it cannot be released from here.';
   const open = rows.filter((i) => i.status === 'open' && (i.rules?.action === 'hold_record' || i.rules?.action === 'block_job'));
   if (open.length) return `${open.length} open issue${open.length === 1 ? ' still says' : 's still say'} to hold it.`;

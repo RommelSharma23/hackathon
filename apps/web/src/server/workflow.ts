@@ -16,6 +16,7 @@ import {
 } from '@mailqa/job-logic';
 import { strToU8, zipSync } from 'fflate';
 import Papa from 'papaparse';
+import { REQUIRE_SECOND_APPROVER } from './policy';
 import { db, fetchAll, must } from './supabase';
 import { UserError } from './upload-csv';
 
@@ -140,6 +141,7 @@ async function loadRates(clientId: string): Promise<CostRates | null> {
 }
 
 const needsSecondApproval = (strategy: ReleaseStrategy, ctx: NonNullable<Awaited<ReturnType<typeof loadJobContext>>>) =>
+  REQUIRE_SECOND_APPROVER &&
   (strategy === 'release_all' || strategy === 'partial') &&
   releaseSet(strategy, ctx.risks).released.some((id) => ctx.piiRecords.has(id));
 
