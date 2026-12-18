@@ -19,7 +19,7 @@ export async function uploadCsv(formData: FormData) {
     const file = formData.get('file');
     if (!(file instanceof File)) throw new UserError('Choose a CSV file to upload.');
     ({ jobId } = await createJobFromCsv({
-      clientId: String(formData.get('client_id') ?? ''),
+      rulebookId: String(formData.get('rulebook_id') ?? ''),
       file,
       actingUserId: user.id,
     }));

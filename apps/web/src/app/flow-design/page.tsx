@@ -10,9 +10,12 @@ export default async function FlowDesign() {
     <>
       <AppHeader />
       <main className="page space-y-6">
-        <header>
-          <h1 className="h-page">Flow design</h1>
-          <p className="lede mt-1">Set up the template and rules for each client once. Every job runs against one fixed, published version.</p>
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="h-page">Flow design</h1>
+            <p className="lede mt-1">Set up the template and rules for each client once. Every job runs against one fixed, published version.</p>
+          </div>
+          <Link href="/flow-design/new" className="btn btn-primary">New template</Link>
         </header>
         {rulebooks.length === 0 ? (
           <p className="muted">No rulebooks yet.</p>

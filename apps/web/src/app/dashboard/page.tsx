@@ -24,7 +24,14 @@ interface JobRow {
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const [user, users] = await Promise.all([getActingUser(), listUsers()]);
-  const clients = must(await db().from('clients').select('id, name').order('name')) as { id: string; name: string }[];
+  // One choice per published template: that is what decides which rules a file is checked against.
+  const published = must(
+    await db().from('rulebook_versions').select('rulebook_id, rulebooks(id, name, clients(name))').eq('status', 'published'),
+  ) as unknown as { rulebook_id: string; rulebooks: { id: string; name: string; clients: { name: string } | null } | null }[];
+  const templates = published
+    .filter((p) => p.rulebooks?.clients)
+    .map((p) => ({ id: p.rulebook_id, label: `${p.rulebooks!.clients!.name}: ${p.rulebooks!.name}` }))
+    .sort((a, b) => a.label.localeCompare(b.label));
   const jobs = must(
     await db()
       .from('jobs')
@@ -64,10 +71,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <section className="sheet">
           <h2 className="h-sec">Check a new file</h2>
           <form action={uploadCsv} className="mt-3 flex flex-wrap items-end gap-4">
-            <label className="label w-56">
-              Client
-              <select name="client_id" required className="field">
-                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <label className="label w-96 max-w-full">
+              Client and template
+              <select name="rulebook_id" required className="field">
+                {templates.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
             </label>
             <label className="label min-w-64 flex-1">

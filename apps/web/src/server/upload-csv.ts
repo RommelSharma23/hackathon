@@ -9,9 +9,18 @@ export class UserError extends Error {}
 
 const MAX_ROWS = Number(process.env.MAX_CSV_ROWS ?? 1000);
 
-export async function createJobFromCsv(args: { clientId: string; file: File; actingUserId: string | null }) {
-  const { clientId, file, actingUserId } = args;
+/** Give a rulebook id (a template) or a client id; a client with several templates must say which. */
+export async function createJobFromCsv(args: { clientId?: string; rulebookId?: string; file: File; actingUserId: string | null }) {
+  const { file, actingUserId } = args;
   const sb = db();
+
+  let clientId = args.clientId ?? '';
+  if (args.rulebookId) {
+    const rb = (await sb.from('rulebooks').select('id, client_id').eq('id', args.rulebookId).maybeSingle()).data as { id: string; client_id: string | null } | null;
+    if (!rb?.client_id) throw new UserError('Choose which template this file is for.');
+    clientId = rb.client_id;
+  }
+  if (!clientId) throw new UserError('Choose which template this file is for.');
 
   if (!file || file.size === 0) throw new UserError('Choose a CSV file to upload.');
   if (!file.name.toLowerCase().endsWith('.csv')) throw new UserError('Only .csv files are accepted.');
@@ -35,20 +44,24 @@ export async function createJobFromCsv(args: { clientId: string; file: File; act
   if (rows.length > MAX_ROWS) throw new UserError(`The file has ${rows.length} rows; the limit is ${MAX_ROWS}.`);
 
   // Which rules apply: the client's latest published rulebook version.
-  const rulebooks = must(await sb.from('rulebooks').select('id').eq('client_id', clientId)) as { id: string }[];
+  const rulebooks = must(
+    await sb.from('rulebooks').select('id').eq('client_id', clientId).match(args.rulebookId ? { id: args.rulebookId } : {}),
+  ) as { id: string }[];
   if (rulebooks.length === 0) throw new UserError('This client has no rulebook yet. Set one up in Flow design first.');
-  const versions = must(
+  const published = must(
     await sb
       .from('rulebook_versions')
-      .select('id, template_version_id, version')
+      .select('id, rulebook_id, template_version_id, version')
       .in('rulebook_id', rulebooks.map((r) => r.id))
       .eq('status', 'published')
-      .order('published_at', { ascending: false })
-      .limit(1),
-  ) as { id: string; template_version_id: string | null }[];
-  const rulebookVersion = versions[0];
+      .order('published_at', { ascending: false }),
+  ) as { id: string; rulebook_id: string; template_version_id: string | null }[];
+  // Two templates for one client: guessing would check the file against the wrong rules.
+  if (!args.rulebookId && new Set(published.map((p) => p.rulebook_id)).size > 1)
+    throw new UserError('This client has more than one template. Choose which one the file is for.');
+  const rulebookVersion = published[0];
   if (!rulebookVersion?.template_version_id)
-    throw new UserError('This client has no published rulebook linked to a template.');
+    throw new UserError('This template has no published rulebook yet. Publish it in Flow design first.');
 
   // Repeat job check: same bytes already processed for this client?
   const hash = createHash('sha256').update(bytes).digest('hex');
