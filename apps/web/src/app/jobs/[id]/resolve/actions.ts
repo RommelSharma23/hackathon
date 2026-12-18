@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getActingUser, type ActingUser } from '@/server/acting-as';
+import { explainRule } from '@/server/explain';
 import { applySuggestion, editRecord, recheckJob, waiveIssue } from '@/server/resolve';
 import { UserError } from '@/server/upload-csv';
 
@@ -59,6 +60,13 @@ export async function waive(formData: FormData) {
   await guarded(formData, async (user, jobId) => {
     await waiveIssue({ jobId, issueId: Number(formData.get('issue_id')), reason: String(formData.get('reason') ?? ''), actorId: user.id });
     return 'Issue waived.';
+  });
+}
+
+export async function explain(formData: FormData) {
+  await guarded(formData, async () => {
+    await explainRule(String(formData.get('rule_id') ?? ''));
+    return 'Explanation added under the issue.';
   });
 }
 

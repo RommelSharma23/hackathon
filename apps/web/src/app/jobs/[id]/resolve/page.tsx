@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { JobShell } from '@/components/job-shell';
 import { db } from '@/server/supabase';
-import { loadIssues, type ResolveIssue } from '@/server/resolve';
-import { acceptSuggestion, recheck, saveRecord, waive } from './actions';
+import { cachedExplanation } from '@/server/explain';
+import { loadIssues, sourceLinks, type ResolveIssue } from '@/server/resolve';
+import { acceptSuggestion, explain, recheck, saveRecord, waive } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +45,10 @@ export default async function Resolve({ params, searchParams }: { params: Promis
   const ordered = [...groups.values()].sort((a, b) => a[0]!.records!.row_number - b[0]!.records!.row_number);
   const pages = Math.max(1, Math.ceil(ordered.length / PAGE_SIZE));
   const shown = ordered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const links = await sourceLinks(
+    shown.flatMap((g) => g.map((i) => i.rules?.source_document_id).filter((d): d is string => !!d)),
+  );
+  const aiOn = (process.env.LLM_PROVIDER ?? '').toLowerCase() === 'gemini' && !!process.env.LLM_API_KEY && !!process.env.LLM_MODEL;
 
   const qs = (over: Partial<Record<'status' | 'severity' | 'page', string>>) => {
     const p = new URLSearchParams({ status, severity, page: String(page), ...over });
@@ -156,6 +161,35 @@ export default async function Resolve({ params, searchParams }: { params: Promis
                         {i.detected_in === 'recheck' && <span className="tag info">new in re-check</span>}
                       </div>
                       {i.rules?.message && <p className="muted text-xs">Why flagged: {i.rules.message}</p>}
+                      {i.rules && (i.rules.source_quote || i.rules.source_ref || i.rules.source_page) && (
+                        <p className="muted text-xs">
+                          From the client&apos;s spec
+                          {i.rules.source_ref ? `, clause ${i.rules.source_ref}` : ''}
+                          {i.rules.source_page ? `, page ${i.rules.source_page}` : ''}
+                          {i.rules.source_quote ? `: “${i.rules.source_quote}”` : ''}{' '}
+                          {i.rules.source_document_id && links.get(i.rules.source_document_id) && (
+                            <a
+                              className="linkish"
+                              href={`${links.get(i.rules.source_document_id)}${i.rules.source_page ? `#page=${i.rules.source_page}` : ''}`}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Open the spec{i.rules.source_page ? ` at page ${i.rules.source_page}` : ''}
+                            </a>
+                          )}
+                        </p>
+                      )}
+                      {i.rules && cachedExplanation(i.rules.id) && (
+                        <p className="notice !py-1.5 text-xs">{cachedExplanation(i.rules.id)}</p>
+                      )}
+                      {i.rules && aiOn && !cachedExplanation(i.rules.id) && (
+                        <form action={explain}>
+                          <input type="hidden" name="job_id" value={id} />
+                          <input type="hidden" name="rule_id" value={i.rules.id} />
+                          <input type="hidden" name="back" value={back} />
+                          <button className="linkish text-xs">Explain in plain English</button>
+                        </form>
+                      )}
                       {waiver && <p className="muted text-xs">Waived: {waiver.reason}</p>}
                       {i.status === 'open' && editable && (
                         <div className="flex flex-wrap items-center gap-3">

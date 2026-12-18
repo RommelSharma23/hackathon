@@ -226,15 +226,38 @@ export interface ResolveIssue {
   suggested_fix: Record<string, string> | null;
   detected_in: string;
   records: { row_number: number; data: RecordData } | null;
-  rules: { rule_code: string; name: string; message: string | null } | null;
+  rules: {
+    id: string;
+    rule_code: string;
+    name: string;
+    message: string | null;
+    check_type: string | null;
+    source_document_id: string | null;
+    source_page: number | null;
+    source_ref: string | null;
+    source_quote: string | null;
+  } | null;
   waivers: { reason: string } | { reason: string }[] | null;
+}
+
+/** Short-lived links to the spec PDFs the rules came from, keyed by source document id. */
+export async function sourceLinks(docIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const ids = [...new Set(docIds)];
+  if (ids.length === 0) return out;
+  const docs = must(await db().from('source_documents').select('id, file_path').in('id', ids)) as { id: string; file_path: string }[];
+  for (const d of docs) {
+    const signed = await db().storage.from('rulebooks').createSignedUrl(d.file_path, 3600);
+    if (signed.data?.signedUrl) out.set(d.id, signed.data.signedUrl);
+  }
+  return out;
 }
 
 export async function loadIssues(jobId: string): Promise<ResolveIssue[]> {
   return fetchAll<ResolveIssue>((from, to) =>
     db()
       .from('issues')
-      .select('id, record_id, field, severity, status, message, suggested_fix, detected_in, records(row_number, data), rules(rule_code, name, message), waivers(reason)')
+      .select('id, record_id, field, severity, status, message, suggested_fix, detected_in, records(row_number, data), rules(id, rule_code, name, message, check_type, source_document_id, source_page, source_ref, source_quote), waivers(reason)')
       .eq('job_id', jobId)
       .order('id')
       .range(from, to) as never,
