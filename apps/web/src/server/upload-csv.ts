@@ -11,7 +11,14 @@ export class UserError extends Error {}
 const MAX_ROWS = Number(process.env.MAX_CSV_ROWS ?? 1000);
 
 /** Give a rulebook id (a template) or a client id; a client with several templates must say which. */
-export async function createJobFromCsv(args: { clientId?: string; rulebookId?: string; file: File; actingUserId: string | null }) {
+export async function createJobFromCsv(args: {
+  clientId?: string;
+  rulebookId?: string;
+  file: File;
+  actingUserId: string | null;
+  /** Where the file came from. Defaults to a manual upload. */
+  source?: 'manual' | 'watched_folder';
+}) {
   const { file, actingUserId } = args;
   const sb = db();
 
@@ -83,7 +90,7 @@ export async function createJobFromCsv(args: { clientId?: string; rulebookId?: s
         rulebook_version_id: rulebookVersion.id,
         template_version_id: rulebookVersion.template_version_id,
         name: file.name.replace(/\.csv$/i, ''),
-        source: 'manual',
+        source: args.source ?? 'manual',
         status: 'uploaded',
         duplicate_of_job_id: prior[0]?.job_id ?? null,
         created_by: actingUserId,

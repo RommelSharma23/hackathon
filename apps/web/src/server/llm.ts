@@ -3,9 +3,11 @@ import Anthropic from '@anthropic-ai/sdk';
 
 /**
  * One place that talks to the LLM provider. Set in .env:
- *   LLM_PROVIDER = gemini | anthropic
- *   LLM_MODEL    = the model id (for example claude-haiku-5-5)
- *   LLM_API_KEY  = that provider's key
+ *   LLM_PROVIDER      = anthropic | gemini   (which one is used)
+ *   ANTHROPIC_API_KEY = Claude key           ANTHROPIC_MODEL = optional, default below
+ *   GEMINI_API_KEY    = Gemini key           GEMINI_MODEL    = optional, default below
+ * Both keys can be present; only the selected provider is called. The older single
+ * LLM_API_KEY / LLM_MODEL still work as a fallback for whichever provider is selected.
  *
  * generateText returns null when no provider is configured or the call fails, so features can
  * fall back to a plain version instead of breaking a job. The JSON helpers say why they failed,
@@ -27,7 +29,29 @@ interface AskOptions {
   maxTokens: number;
 }
 
-const NOT_CONFIGURED: LlmJsonResult = { ok: false, reason: 'No AI provider is configured (LLM_PROVIDER, LLM_MODEL and LLM_API_KEY in .env).' };
+const DEFAULT_MODEL = { anthropic: 'claude-haiku-5-5', gemini: 'gemini-3.5-flash-lite' } as const;
+
+interface LlmConfig {
+  provider: 'anthropic' | 'gemini';
+  key: string;
+  model: string;
+}
+
+/** The selected provider with its own key and model, or why there is none. */
+function readConfig(): { ok: true; config: LlmConfig } | { ok: false; reason: string } {
+  const env = process.env;
+  const provider = (env.LLM_PROVIDER ?? '').trim().toLowerCase();
+  if (provider !== 'anthropic' && provider !== 'gemini')
+    return { ok: false, reason: 'No AI provider is selected. Set LLM_PROVIDER to anthropic or gemini in .env.' };
+  const keyName = provider === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'GEMINI_API_KEY';
+  const key = (env[keyName] || env.LLM_API_KEY || '').trim();
+  if (!key) return { ok: false, reason: `LLM_PROVIDER is ${provider}, but ${keyName} is not set in .env.` };
+  const model = (env[provider === 'anthropic' ? 'ANTHROPIC_MODEL' : 'GEMINI_MODEL'] || env.LLM_MODEL || DEFAULT_MODEL[provider]).trim();
+  return { ok: true, config: { provider, key, model } };
+}
+
+/** True when the selected provider has a key. Pages use it to show or hide AI features. */
+export const llmConfigured = () => readConfig().ok;
 
 /**
  * Ask the model to read a PDF and answer in JSON.
@@ -54,13 +78,10 @@ export async function generateText(prompt: string, opts: { timeoutMs?: number } 
 }
 
 async function ask(parts: Part[], o: AskOptions): Promise<LlmJsonResult> {
-  const provider = (process.env.LLM_PROVIDER ?? '').toLowerCase();
-  const key = process.env.LLM_API_KEY;
-  const model = process.env.LLM_MODEL;
-  if (!key || !model) return NOT_CONFIGURED;
-  if (provider === 'anthropic') return askClaude(key, model, parts, o);
-  if (provider === 'gemini') return askGemini(key, model, parts, o);
-  return NOT_CONFIGURED;
+  const cfg = readConfig();
+  if (!cfg.ok) return cfg;
+  const { provider, key, model } = cfg.config;
+  return provider === 'anthropic' ? askClaude(key, model, parts, o) : askGemini(key, model, parts, o);
 }
 
 /** Models answer JSON in a code fence or with a lead-in sentence now and then. Keep only the JSON. */
@@ -106,7 +127,7 @@ async function askClaude(key: string, model: string, parts: Part[], o: AskOption
   } catch (e) {
     if (e instanceof Anthropic.APIConnectionTimeoutError) return { ok: false, reason: o.timeoutReason };
     if (e instanceof Anthropic.APIConnectionError) return { ok: false, reason: 'Could not reach the AI service.' };
-    if (e instanceof Anthropic.AuthenticationError) return { ok: false, reason: 'The AI key was rejected. Check LLM_API_KEY in .env.' };
+    if (e instanceof Anthropic.AuthenticationError) return { ok: false, reason: 'The AI key was rejected. Check ANTHROPIC_API_KEY in .env.' };
     if (e instanceof Anthropic.RateLimitError) return { ok: false, reason: 'The AI service is busy right now. Try again in a minute.' };
     if (e instanceof Anthropic.APIError) return { ok: false, reason: `The AI service answered ${e.status}. ${e.message}`.trim().slice(0, 240) };
     return { ok: false, reason: 'The AI request failed.' };

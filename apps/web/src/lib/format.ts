@@ -80,3 +80,7 @@ export function nextStepPath(jobId: string, status: string): string {
       return `${base}/resolve`;
   }
 }
+
+export function fmtDateTime(iso: string): string {
+  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}

@@ -1,3 +1,4 @@
+import { llmConfigured } from '@/server/llm';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { JobShell } from '@/components/job-shell';
@@ -48,7 +49,7 @@ export default async function Resolve({ params, searchParams }: { params: Promis
   const links = await sourceLinks(
     shown.flatMap((g) => g.map((i) => i.rules?.source_document_id).filter((d): d is string => !!d)),
   );
-  const aiOn = (process.env.LLM_PROVIDER ?? '').toLowerCase() === 'gemini' && !!process.env.LLM_API_KEY && !!process.env.LLM_MODEL;
+  const aiOn = llmConfigured();
 
   const qs = (over: Partial<Record<'status' | 'severity' | 'page', string>>) => {
     const p = new URLSearchParams({ status, severity, page: String(page), ...over });
