@@ -1,4 +1,4 @@
-# System design: Mail Data QA
+# System design: MailPilot
 
 Extracted from the repository at commit `f17c663` (branch `main`). Every claim points at a file or symbol. Anything not directly visible in code or config is marked **[INFERRED]**.
 
