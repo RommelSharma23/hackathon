@@ -267,7 +267,7 @@ Schema in `supabase/migrations/`. 3 migrations, applied by `supabase db reset` (
 | Domain | Tables | Notes |
 |---|---|---|
 | People / tenants | `users`, `clients` | `users.role` enum: admin, supervisor, operator, account_manager. `clients.code` unique |
-| Flow design | `templates`, `template_versions`, `template_fields`, `rulebooks`, `rulebook_versions`, `source_documents`, `rules`, `reference_lists` | Versions with `status` draft / in_review / published / retired. `rulebooks.client_id` null = global base; `parent_rulebook_id` for inheritance **[INFERRED: unused]** |
+| Template Configuration | `templates`, `template_versions`, `template_fields`, `rulebooks`, `rulebook_versions`, `source_documents`, `rules`, `reference_lists` | Versions with `status` draft / in_review / published / retired. `rulebooks.client_id` null = global base; `parent_rulebook_id` for inheritance **[INFERRED: unused]** |
 | Job run | `jobs`, `job_files`, `column_profiles`, `records`, `issues` | `records.data` = mapped values, `original_data` = raw row (both `jsonb`). Row limits (≤ 1000) enforced by CHECK constraints |
 | Resolve / decide | `record_edits`, `waivers`, `decisions`, `approvals`, `releases`, `close_outs` | `waivers.reason` CHECK ≥ 10 chars; `releases.job_id` UNIQUE; `approvals` UNIQUE `(decision_id, approval_order)`; `job_files.job_id` UNIQUE |
 | Settings / audit | `autonomy_stats`, `cost_rates`, `audit_log` | `autonomy_stats` UNIQUE `(client_id, check_type)`; `cost_rates.client_id` UNIQUE |
@@ -325,7 +325,7 @@ Role checks in code are minimal:
 | Approver must be `supervisor` or `admin` | `workflow.ts:605` |
 | Second approver ≠ first (only if a 2nd approval exists) | `workflow.ts:619-623` |
 | Auto-approval writes `approver_id = null` | `autopilot.ts:76` |
-| Nothing else is role-gated | Flow design, release, waive, close and exceptions have no role check **[INFERRED from absence]** |
+| Nothing else is role-gated | Template Configuration, release, waive, close and exceptions have no role check **[INFERRED from absence]** |
 
 Policy switches in `policy.ts`:
 - `REQUIRE_SECOND_APPROVER = false`: when true, releasing rows with a `pii` issue needs two different approvers, and held PII records can't be released late (`exceptions.ts:89`). **Currently off.** The two-approver machinery is dormant (commit `c03c77a`, "Require only one approval for now").

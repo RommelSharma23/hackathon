@@ -7,7 +7,7 @@ const LINKS = [
   ['/dashboard', 'Dashboard'],
   ['/inbox', 'Inbox'],
   ['/exceptions', 'Exceptions'],
-  ['/flow-design', 'Flow design'],
+  ['/flow-design', 'Template Configuration'],
 ] as const;
 
 export function TopNav() {

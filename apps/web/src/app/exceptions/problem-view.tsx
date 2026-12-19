@@ -65,7 +65,7 @@ export function ProblemView({ groups, back }: { groups: ProblemGroup[]; back: st
                 </form>
               )}
               {r.kind === 'fix_rule' && g.rulebookId && (
-                <Link href={`/flow-design/${g.rulebookId}`} className="btn btn-primary btn-sm">Open the rule in Flow design</Link>
+                <Link href={`/flow-design/${g.rulebookId}`} className="btn btn-primary btn-sm">Open the rule in Template Configuration</Link>
               )}
               {g.checkType !== 'pii' && (
                 <form action={waiveGroupAction} className="flex flex-wrap items-center gap-2">

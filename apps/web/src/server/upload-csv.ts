@@ -39,7 +39,7 @@ export async function createJobFromCsv(args: {
   const rulebooks = must(
     await sb.from('rulebooks').select('id').eq('client_id', clientId).match(args.rulebookId ? { id: args.rulebookId } : {}),
   ) as { id: string }[];
-  if (rulebooks.length === 0) throw new UserError('This client has no rulebook yet. Set one up in Flow design first.');
+  if (rulebooks.length === 0) throw new UserError('This client has no rulebook yet. Set one up in Template Configuration first.');
   const published = must(
     await sb
       .from('rulebook_versions')
@@ -53,7 +53,7 @@ export async function createJobFromCsv(args: {
     throw new UserError('This client has more than one template. Choose which one the file is for.');
   const rulebookVersion = published[0];
   if (!rulebookVersion?.template_version_id)
-    throw new UserError('This template has no published rulebook yet. Publish it in Flow design first.');
+    throw new UserError('This template has no published rulebook yet. Publish it in Template Configuration first.');
 
   // The template says which delimiter its files use. If that column does not exist yet, the delimiter is detected.
   const tvRow = (await sb.from('template_versions').select('csv_delimiter').eq('id', rulebookVersion.template_version_id).maybeSingle()).data as { csv_delimiter?: string } | null;

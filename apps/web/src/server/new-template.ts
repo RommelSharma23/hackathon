@@ -1,8 +1,11 @@
 import 'server-only';
 import { isMissingColumn, parseAutoApproval } from './auto-approval-config';
 import { DelimiterError, resolveDelimiter } from './csv-delimiter';
+import { convertTextToRules } from './extract-rules';
 import type { ParsedField } from './field-lines';
 import { fieldsFromHeaders, readHeaders, TemplateCsvError } from './template-csv';
+import type { TransformStep } from '@mailqa/rules-engine';
+import { parseTransformLines, TransformLineError } from './transform-lines';
 import { db, must } from './supabase';
 import { UserError } from './upload-csv';
 
@@ -26,12 +29,15 @@ async function uniqueCode(name: string): Promise<string> {
 }
 
 /** Starter rules that follow directly from the field settings the person just typed. */
-function starterRules(fields: ParsedField[], versionId: string, actorId: string) {
+function starterRules(fields: ParsedField[], versionId: string, actorId: string, transforms: Map<string, TransformStep[]>, withChecks: boolean) {
   const now = new Date().toISOString();
   const base = { rulebook_version_id: versionId, review_status: 'approved', reviewed_by: actorId, reviewed_at: now };
   const rows: Record<string, unknown>[] = [];
 
-  fields.forEach((f, i) =>
+  fields.forEach((f, i) => {
+    const steps = transforms.get(f.name);
+    // Without starter checks, only the columns that have a transformation need a mapping rule.
+    if (!withChecks && !steps) return;
     rows.push({
       ...base,
       rule_code: `MAP-${String(i + 1).padStart(3, '0')}`,
@@ -39,13 +45,14 @@ function starterRules(fields: ParsedField[], versionId: string, actorId: string)
       kind: 'mapping',
       source_column: f.from,
       target_field: f.name,
-      transform: { trim: true },
+      transform: steps ? { trim: true, steps } : { trim: true },
       fields: [],
       params: {},
       severity: 'warning',
       action: 'warn',
-    }),
-  );
+    });
+  });
+  if (!withChecks) return rows;
 
   const validation = (code: string, name: string, checkType: string, on: string[], params: object, severity: string, action: string, message: string) =>
     rows.push({ ...base, rule_code: code, name, kind: 'validation', fields: on, check_type: checkType, params, severity, action, message });
@@ -70,9 +77,13 @@ export interface NewTemplateResult {
   rulebookId: string;
   fields: number;
   rules: number;
+  /** Columns that got data transformations from the form. */
+  transformed: number;
   newClient: boolean;
   /** false when auto-approval was asked for but the database update for it has not been run. */
   autoApprovalSaved: boolean;
+  /** The business rules typed on the form, if any. `error` is set when the AI step could not run. */
+  businessRules: { added: number; skipped: { name: string; reason: string }[]; approved: boolean; error?: string } | null;
 }
 
 /** Create a template with its fields and an empty draft rulebook, for an existing or a new client. */
@@ -83,20 +94,35 @@ export async function createTemplate(args: { formData: FormData; actorId: string
 
   const templateName = str('template_name');
   if (templateName.length < 2 || templateName.length > 80) throw new UserError('Give the template a name of 2 to 80 characters, like "Monthly statement".');
-  const file = f.get('file');
-  if (!(file instanceof File) || file.size === 0) throw new UserError('Choose the template file.');
-  if (!file.name.toLowerCase().endsWith('.csv')) throw new UserError('The template file must be a .csv file. Its first row lists the columns the client sends.');
-  if (file.size > 20 * 1024 * 1024) throw new UserError('Template files can be up to 20 MB.');
+  // The template CSV is either an uploaded file or text pasted into the box. A chosen file wins.
+  const upload = f.get('file');
+  const pasted = String(f.get('template_text') ?? '').trim();
+  let csvBytes: Buffer;
+  let csvName: string;
+  if (upload instanceof File && upload.size > 0) {
+    if (!upload.name.toLowerCase().endsWith('.csv')) throw new UserError('The template file must be a .csv file. Its first row lists the columns the client sends.');
+    if (upload.size > 20 * 1024 * 1024) throw new UserError('Template files can be up to 20 MB.');
+    csvBytes = Buffer.from(await upload.arrayBuffer());
+    csvName = upload.name;
+  } else if (pasted) {
+    if (pasted.length > 1024 * 1024) throw new UserError('Pasted templates can be up to 1 MB. Upload a file instead.');
+    csvBytes = Buffer.from(pasted, 'utf-8');
+    csvName = `${templateName.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'template'}.csv`;
+  } else {
+    throw new UserError('Choose a template CSV file, or paste the template into the box.');
+  }
 
   // The template CSV's first row defines the fields; the delimiter says how to split it.
   let delimiter: string;
   let fields: ParsedField[];
+  let transforms: Map<string, TransformStep[]>;
   try {
     delimiter = resolveDelimiter(str('delimiter'), str('delimiter_custom'));
-    const headers = readHeaders(new TextDecoder('utf-8').decode(await file.arrayBuffer()), delimiter);
+    const headers = readHeaders(csvBytes.toString('utf-8'), delimiter);
     fields = fieldsFromHeaders(headers, str('fields'));
+    transforms = parseTransformLines(str('transformations'), fields.map((x) => ({ field: x.name, column: x.from })));
   } catch (e) {
-    if (e instanceof TemplateCsvError || e instanceof DelimiterError) throw new UserError(e.message);
+    if (e instanceof TemplateCsvError || e instanceof DelimiterError || e instanceof TransformLineError) throw new UserError(e.message);
     throw e;
   }
 
@@ -133,9 +159,9 @@ export async function createTemplate(args: { formData: FormData; actorId: string
       must(await sb.from('cost_rates').insert({ client_id: clientId, currency: rates.currency, print_per_piece: rates.print, postage_per_piece: rates.postage, return_mail_cost: rates.ret, sla_penalty_per_day: rates.sla }).select('id'));
 
     const template = await insert<{ id: string }>('templates', { client_id: clientId, name: templateName });
-    const safe = file.name.replace(/[^A-Za-z0-9._-]/g, '_');
+    const safe = csvName.replace(/[^A-Za-z0-9._-]/g, '_');
     const path = `${clientId}/${template.id}/v1/${safe}`;
-    const up = await sb.storage.from('templates').upload(path, Buffer.from(await file.arrayBuffer()), { upsert: true, contentType: 'text/csv' });
+    const up = await sb.storage.from('templates').upload(path, csvBytes, { upsert: true, contentType: 'text/csv' });
     if (up.error) throw new Error(up.error.message);
     stored.push(path);
     const tvRow = { template_id: template.id, version: 1, status: 'draft', file_path: path, created_by: actorId };
@@ -144,8 +170,8 @@ export async function createTemplate(args: { formData: FormData; actorId: string
       // A comma is the column default, so only another delimiter needs the column to exist.
       tv = await insert<{ id: string }>('template_versions', delimiter === ',' ? tvRow : { ...tvRow, csv_delimiter: delimiter });
     } catch (e) {
-      if (delimiter !== ',' && isMissingColumn(e instanceof Error ? e.message : undefined))
-        throw new UserError('Saving a delimiter other than a comma needs a one-time database update. Run supabase/migrations/20261219000200_template_csv_delimiter.sql in the Supabase SQL Editor, then try again.');
+      if (delimiter !== ',' && /csv_delimiter/.test(e instanceof Error ? e.message : ''))
+        throw new UserError('Saving a delimiter other than a comma needs a one-time database update. In the Supabase SQL Editor run: alter table template_versions add column if not exists csv_delimiter text not null default \',\' check (char_length(csv_delimiter) = 1); then try again.');
       throw e;
     }
     must(
@@ -173,11 +199,25 @@ export async function createTemplate(args: { formData: FormData; actorId: string
       autoApprovalSaved = false;
     }
 
-    const rules = str('starter_rules') === 'on' ? starterRules(fields, version.id, actorId) : [];
+    const rules = starterRules(fields, version.id, actorId, transforms, str('starter_rules') === 'on');
     if (rules.length) must(await sb.from('rules').insert(rules).select('id'));
 
     await audit(actorId, 'template.created', 'rulebook', rulebook.id, { template: templateName, client: clientName, newClient, fields: fields.length, rules: rules.length, autoApproval: auto.enabled ? auto.minCleanPct : null });
-    return { rulebookId: rulebook.id, fields: fields.length, rules: rules.length, newClient, autoApprovalSaved };
+
+    // Business rules typed in plain English go through the AI. The template already exists, so a failure here
+    // is reported, not thrown: the person keeps their template and can retry on the rulebook page.
+    let businessRules: NewTemplateResult['businessRules'] = null;
+    const typed = str('business_rules');
+    if (typed) {
+      const approved = str('business_rules_approve') === 'on';
+      try {
+        const r = await convertTextToRules({ versionId: version.id, text: typed, approve: approved, actorId });
+        businessRules = { added: r.added.length, skipped: r.skipped, approved };
+      } catch (e) {
+        businessRules = { added: 0, skipped: [], approved, error: e instanceof Error ? e.message : 'The AI step failed.' };
+      }
+    }
+    return { rulebookId: rulebook.id, fields: fields.length, rules: rules.length, transformed: transforms.size, newClient, autoApprovalSaved, businessRules };
   } catch (e) {
     // Deleting the client or template cascades to everything made under it.
     const roots = made.filter((m) => m.table === 'clients').concat(made.filter((m) => m.table === 'templates'), made.filter((m) => m.table === 'rulebooks'));

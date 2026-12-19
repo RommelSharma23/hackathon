@@ -1,5 +1,5 @@
 import { checks } from './checks';
-import type { CheckContext, CheckType, Condition, Issue, MappingRule, RecordData, ValidationRule } from './types';
+import type { CheckContext, CheckType, Condition, Issue, MappingRule, RecordData, TransformStep, ValidationRule } from './types';
 
 export class UnsupportedCheckError extends Error {
   constructor(public ruleCode: string, public checkType: string) {
@@ -26,6 +26,51 @@ export function validateRuleParams(checkType: CheckType, params: unknown): strin
 
 const titleCase = (s: string) => s.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase());
 
+/** Rewrite a date from one layout to another, e.g. DD/MM/YYYY to YYYY-MM-DD. A value that does not fit is left as it was. */
+export function reformatDate(value: string, from: string, to: string): string {
+  const order: string[] = [];
+  const pattern = from.replace(/YYYY|YY|MM|DD|[^YMD]+/g, (tok) => {
+    if (tok === 'YYYY') return (order.push('Y'), '(\\d{4})');
+    if (tok === 'YY') return (order.push('y'), '(\\d{2})');
+    if (tok === 'MM') return (order.push('M'), '(\\d{1,2})');
+    if (tok === 'DD') return (order.push('D'), '(\\d{1,2})');
+    return tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  });
+  const m = new RegExp(`^${pattern}$`).exec(value.trim());
+  if (!m) return value;
+  const part: Record<string, number> = {};
+  order.forEach((k, i) => (part[k] = Number(m[i + 1])));
+  const year = part.Y ?? (part.y === undefined ? undefined : 2000 + part.y);
+  const month = part.M;
+  const day = part.D;
+  if (month !== undefined && (month < 1 || month > 12)) return value;
+  if (day !== undefined && (day < 1 || day > 31)) return value;
+  const two = (n: number) => String(n).padStart(2, '0');
+  return to.replace(/YYYY|YY|MM|DD/g, (tok) => {
+    if (tok === 'YYYY') return year === undefined ? tok : String(year);
+    if (tok === 'YY') return year === undefined ? tok : String(year % 100).padStart(2, '0');
+    if (tok === 'MM') return month === undefined ? tok : two(month);
+    return day === undefined ? tok : two(day);
+  });
+}
+
+function applyStep(v: string, step: TransformStep): string {
+  switch (step.op) {
+    case 'trim': return v.trim();
+    case 'upper': return v.toUpperCase();
+    case 'lower': return v.toLowerCase();
+    case 'title': return titleCase(v);
+    case 'digits_only': return v.replace(/\D+/g, '');
+    case 'collapse_spaces': return v.replace(/\s+/g, ' ').trim();
+    case 'replace': return step.from === '' ? v : v.split(step.from).join(step.to);
+    case 'pad_left': return v === '' ? v : v.padStart(step.length, step.char);
+    case 'prefix': return v === '' ? v : step.value + v;
+    case 'suffix': return v === '' ? v : v + step.value;
+    case 'default': return v.trim() === '' ? step.value : v;
+    case 'date': return reformatDate(v, step.from, step.to);
+  }
+}
+
 /** Mapping rules: CSV row (by column header) -> template fields. */
 export function applyMapping(row: Record<string, string>, rules: MappingRule[]): RecordData {
   const out: RecordData = {};
@@ -35,6 +80,7 @@ export function applyMapping(row: Record<string, string>, rules: MappingRule[]):
     if (r.transform?.case === 'upper') v = v.toUpperCase();
     else if (r.transform?.case === 'lower') v = v.toLowerCase();
     else if (r.transform?.case === 'title') v = titleCase(v);
+    for (const step of r.transform?.steps ?? []) v = applyStep(v, step);
     out[r.targetField] = v;
   }
   return out;

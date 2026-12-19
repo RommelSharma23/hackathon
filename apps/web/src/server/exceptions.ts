@@ -365,7 +365,7 @@ export async function loadProblemGroups(): Promise<{ groups: ProblemGroup[]; tot
       recommendation = {
         kind: 'fix_rule',
         title: 'Check the rule or the column mapping first',
-        detail: `Up to ${worstSharePct}% of one file's rows fail this same check. That usually means the rule is too strict or a column is mapped wrongly, not that every row is bad. Review it in Flow design before fixing records.`,
+        detail: `Up to ${worstSharePct}% of one file's rows fail this same check. That usually means the rule is too strict or a column is mapped wrongly, not that every row is bad. Review it in Template Configuration before fixing records.`,
       };
     } else if (fixable > 0) {
       recommendation = {

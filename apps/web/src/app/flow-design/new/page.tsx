@@ -6,6 +6,12 @@ import { createTemplateAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
+const PASTE_EXAMPLE = `consumer_no;customer_name;city;pin;amount_due\nEB100000;Meera Nair;Pune;411001;1170.00`;
+
+const RULES_EXAMPLE = `If state is MH then gst_no is required\nPIN must be exactly 6 digits\nHold the record if amount_due is empty or zero`;
+
+const TRANSFORM_EXAMPLE = `pin: trim | pad_left 6 "0"\nmobile: digits_only\ncustomer_name: collapse_spaces | title\ndue_date: date "DD/MM/YYYY" "YYYY-MM-DD"`;
+
 const EXAMPLE = `# One line per column that needs settings
 customer_name required max=40
 pin required max=6 address
@@ -52,8 +58,14 @@ export default async function NewTemplate({ searchParams }: { searchParams: Prom
             <h2 className="h-sec">Template</h2>
             <label className="label">Template name<input name="template_name" required className="field" placeholder="Monthly statement" /></label>
             <label className="label">
-              Template CSV <span>(a sample file; its first row lists the columns the client sends)</span>
-              <input type="file" name="file" accept=".csv,text/csv" required className="field !py-[0.3rem]" />
+              Template CSV <span>(upload a sample file; its first row lists the columns the client sends)</span>
+              <input type="file" name="file" accept=".csv,text/csv" className="field !py-[0.3rem]" />
+            </label>
+            <label className="label">
+              Or paste the template here <span>(used when no file is chosen)</span>
+              <textarea
+                name="template_text" rows={5} spellCheck={false} className="field font-mono text-sm" placeholder={PASTE_EXAMPLE}
+              />
             </label>
             <div className="flex flex-wrap items-end gap-4">
               <label className="label w-56">
@@ -79,6 +91,31 @@ export default async function NewTemplate({ searchParams }: { searchParams: Prom
               To mark a field as required, sensitive and so on, add one line per field: the column name, then any of <strong>required</strong>, <strong>pii</strong>, <strong>address</strong>,
               <strong> number</strong>, <strong>date</strong>, <strong>max=N</strong>. Columns you leave out stay optional text. You can change fields later on the rulebook page.
             </p>
+            <label className="label">
+              Data transformations <span>(optional, one column per line; they run before any check)</span>
+              <textarea name="transformations" rows={5} className="field font-mono text-sm" placeholder={TRANSFORM_EXAMPLE} spellCheck={false} />
+            </label>
+            <p className="muted text-xs">
+              Write the column, a colon, then steps separated by <strong>|</strong>, run left to right. Steps:
+              <strong> trim</strong>, <strong>upper</strong>, <strong>lower</strong>, <strong>title</strong>, <strong>digits_only</strong>, <strong>collapse_spaces</strong>,
+              <strong> replace &quot;-&quot; &quot;&quot;</strong>, <strong>pad_left 6 &quot;0&quot;</strong>, <strong>prefix &quot;EB&quot;</strong>, <strong>suffix &quot;-IN&quot;</strong>,
+              <strong> default &quot;N/A&quot;</strong> (fills an empty value), <strong>date &quot;DD/MM/YYYY&quot; &quot;YYYY-MM-DD&quot;</strong>.
+              No AI is used. A value a step can&apos;t handle is left as it was, so your checks still see it.
+            </p>
+            <label className="label">
+              Business rules <span>(optional, written in plain English, one per line)</span>
+              <textarea name="business_rules" rows={6} className="field text-sm" placeholder={RULES_EXAMPLE} spellCheck />
+            </label>
+            <p className="muted text-xs">
+              Examples: <strong>if state is MH then gst_no is required</strong>, <strong>pin must be exactly 6 digits</strong>, <strong>amount_due must be above 0</strong>,
+              <strong> hold the record if city is empty</strong>, <strong>block the whole file if consumer_no is missing</strong>. The AI turns each line into a rule and checks it against your
+              fields; a line it can&apos;t turn into a rule is listed afterwards. The &quot;if&quot; part can only test whether a field equals one value.
+              Needs an AI key in <code>.env</code>; the template is created either way.
+            </p>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="business_rules_approve" className="mt-1" />
+              <span>Approve these rules right away. Left unticked, they wait for your review on the rulebook page and do not run until approved.</span>
+            </label>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" name="starter_rules" defaultChecked className="mt-1" />
               <span>

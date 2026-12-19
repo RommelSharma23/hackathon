@@ -1,0 +1,3 @@
+consumer_no;customer_name;address_line1;address_line2;city;pin;billing_month;units_consumed;amount_due;due_date;id_ref
+EB100000;Meera Nair;10, Lake View Society;Sector 1;Pune;411001;2026-11;180;1170.00;2026-12-10;XXXXXXXX1000
+EB100001;Arjun Menon;11, Lake View Society;Sector 2;Mumbai;400001;2026-11;187;1215.50;2026-12-11;XXXXXXXX1001

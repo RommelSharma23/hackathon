@@ -1,0 +1,13 @@
+consumer_no;customer_name;address_line1;address_line2;city;pin;billing_month;units_consumed;amount_due;due_date;id_ref
+EB100000;Meera Nair;10, Lake View Society;Sector 1;Pune;411001;2026-11;180;1170.00;2026-12-10;XXXXXXXX1000
+EB100001;Arjun Menon;11, Lake View Society;Sector 2;Mumbai;400001;2026-11;187;1215.50;2026-12-11;XXXXXXXX1001
+EB100002;NULL;12, Lake View Society;Sector 3;Nagpur;440001;2026-11;194;1261.00;2026-12-12;XXXXXXXX1002
+EB100003;Rohit Verma;13, Lake View Society;Sector 4;;422001;2026-11;201;1306.50;2026-12-13;XXXXXXXX1003
+EB100004;Sunita Patil;14, Lake View Society;Sector 5;Pune;7000;2026-11;208;1352.00;2026-12-14;XXXXXXXX1004
+EB1000050000999;Imran Sheikh;15, Lake View Society;Sector 6;Mumbai;400001;2026-11;215;1397.50;2026-12-15;XXXXXXXX1005
+EB100006;Divya Reddy;16, Lake View Society;Sector 7;Nagpur;440001;2026-11;-45;1443.00;2026-12-16;XXXXXXXX1006
+EB100007;[CUSTOMER_NAME];17, Lake View Society;Sector 8;Nashik;422001;2026-11;229;1488.50;2026-12-17;XXXXXXXX1007
+EB100008;Lata Iyer;18, Lake View Society;Sector 9;Pune;411001;2026-11;236;1534.00;2026-12-18;123456789012
+EB100009;Vikram Singh;19, Lake View Society;Sector 1;Mumbai;400001;2026-11;243;1579.50;31/12/2026;XXXXXXXX1009
+EB100010;Anita Joshi;20, Lake View Society;Sector 2;Nagpur;440001;2026-11;250;1625.00;2026-12-20;XXXXXXXX1010
+EB100011;Farhan Qureshi;21, Lake View Society;Sector 3;Nashik;422001;2026-11;257;1670.50;2026-12-21;XXXXXXXX1011

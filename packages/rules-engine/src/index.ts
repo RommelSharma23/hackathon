@@ -1,6 +1,7 @@
 export * from './types';
 export {
   applyMapping,
+  reformatDate,
   evaluateCondition,
   runValidation,
   validateRuleParams,

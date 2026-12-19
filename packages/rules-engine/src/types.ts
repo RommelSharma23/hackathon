@@ -26,8 +26,23 @@ export interface MappingRule {
   ruleCode: string;
   sourceColumn: string;
   targetField: string;
-  transform?: { trim?: boolean; case?: 'upper' | 'lower' | 'title' } | null;
+  transform?: { trim?: boolean; case?: 'upper' | 'lower' | 'title'; steps?: TransformStep[] } | null;
 }
+
+/** One cleanup applied to a column's value while it is mapped, in the order listed. */
+export type TransformStep =
+  | { op: 'trim' }
+  | { op: 'upper' }
+  | { op: 'lower' }
+  | { op: 'title' }
+  | { op: 'digits_only' }
+  | { op: 'collapse_spaces' }
+  | { op: 'replace'; from: string; to: string }
+  | { op: 'pad_left'; length: number; char: string }
+  | { op: 'prefix'; value: string }
+  | { op: 'suffix'; value: string }
+  | { op: 'default'; value: string }
+  | { op: 'date'; from: string; to: string };
 
 export interface ValidationRule {
   id: string;
