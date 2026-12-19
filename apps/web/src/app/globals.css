@@ -1,31 +1,32 @@
 @import 'tailwindcss';
 
 /*
-  Design tokens. Warm grey canvas, white sheets with hairline borders, no shadows. One blue accent for actions,
-  and calm status colours (red stops, amber warns,
-  green is clean/approved). Class names are shared by every page, so restyling here restyles all.
+  Design tokens, after Vercel's Geist system: near-white canvas, white sheets with 1px grey borders,
+  no shadows, black primary actions, one blue for links and focus, and plain status colours
+  (red stops, amber warns, green is clean). Class names are shared by every page, so restyling
+  here restyles all.
 */
 :root {
-  --stock: #f4f4f2;
+  --stock: #fafafa;
   --sheet: #ffffff;
-  --key: #1c1c1a;
-  --key-soft: #66665f;
-  --rule: #e2e2de;
-  --rule-strong: #c9c9c3;
+  --key: #171717;
+  --key-soft: #666666;
+  --rule: #eaeaea;
+  --rule-strong: #d4d4d4;
 
-  --cyan: #1f5fa8;
-  --cyan-deep: #174b87;
-  --cyan-wash: #e9eff7;
-  --magenta: #d6285a;
-  --magenta-wash: #fdecf1;
-  --yellow: #f0a800;
-  --yellow-wash: #fff6dc;
-  --yellow-ink: #8a5a00;
-  --green: #12805c;
-  --green-wash: #e5f6ef;
+  --cyan: #0070f3;
+  --cyan-deep: #0761d1;
+  --cyan-wash: #ebf5ff;
+  --magenta: #e5000f;
+  --magenta-wash: #fff0f0;
+  --yellow: #f5a623;
+  --yellow-wash: #fff8e6;
+  --yellow-ink: #915930;
+  --green: #0a7a3d;
+  --green-wash: #e8f7ee;
 
-  --radius: 5px;
-  --radius-lg: 6px;
+  --radius: 6px;
+  --radius-lg: 8px;
   --shadow-sm: none;
   --shadow: none;
   --ring: 0 0 0 2px #fff, 0 0 0 4px var(--cyan);
@@ -38,12 +39,25 @@ html {
 body {
   color: var(--key);
   font-family: var(--font-sans), system-ui, sans-serif;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.005em;
   background: var(--stock);
   min-height: 100vh;
+}
+
+code,
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  letter-spacing: 0;
+}
+code {
+  font-size: 0.86em;
+  background: #f2f2f2;
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
 }
 
 a {
@@ -121,13 +135,13 @@ body {
 }
 .topnav a:hover {
   color: var(--key);
-  background: var(--stock);
+  background: #f5f5f5;
 }
 .topnav a[aria-current='page'] {
   color: var(--key);
   font-weight: 650;
-  border-left-color: var(--cyan);
-  background: var(--stock);
+  border-left-color: var(--key);
+  background: #f2f2f2;
 }
 .whoami {
   margin-top: auto;
@@ -277,14 +291,14 @@ body {
 /* ---------- type ---------- */
 .h-page {
   font-size: 1.75rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
 }
 .h-sec {
   font-size: 1.05rem;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 .lede {
   color: var(--key-soft);
@@ -356,15 +370,15 @@ body {
   cursor: not-allowed;
   box-shadow: none;
 }
-.btn-primary { background: var(--cyan); color: #fff; }
-.btn-primary:hover:not(:disabled) { background: var(--cyan-deep); color: #fff; }
+.btn-primary { background: #000; color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #333; color: #fff; }
 .btn-go { background: var(--green); color: #fff; }
-.btn-go:hover:not(:disabled) { background: #0e6b4e; color: #fff; }
-.btn-dark { background: var(--key); color: #fff; }
-.btn-dark:hover:not(:disabled) { background: #000; color: #fff; }
+.btn-go:hover:not(:disabled) { background: #086030; color: #fff; }
+.btn-dark { background: #000; color: #fff; }
+.btn-dark:hover:not(:disabled) { background: #333; color: #fff; }
 .btn-quiet { background: var(--sheet); border-color: var(--rule-strong); color: var(--key); }
 .btn-quiet:hover:not(:disabled) { border-color: var(--key); color: var(--key); }
-.btn-danger { background: var(--sheet); border-color: #f1b6c6; color: var(--magenta); }
+.btn-danger { background: var(--sheet); border-color: #f5c2c7; color: var(--magenta); }
 .btn-danger:hover:not(:disabled) { background: var(--magenta-wash); border-color: var(--magenta); color: var(--magenta); }
 .btn-sm { padding: 0.25rem 0.6rem; font-size: 0.83rem; }
 .linkish {
@@ -390,7 +404,7 @@ body {
   transition: border-color 0.12s;
 }
 .field::placeholder {
-  color: #9a9a92;
+  color: #a1a1a1;
 }
 .field:hover:not(:disabled) {
   border-color: var(--key-soft);
@@ -430,7 +444,7 @@ body {
 }
 .pill:hover { border-color: var(--key); color: var(--key); }
 .pill.on { background: var(--key); border-color: var(--key); color: #fff; }
-.pill.on .muted { color: #b8c2d0; }
+.pill.on .muted { color: #a1a1a1; }
 
 /* ---------- notices ---------- */
 .notice {
@@ -479,14 +493,14 @@ body {
   line-height: 1.4;
   padding: 0.05rem 0.5rem;
   border-radius: 3px;
-  background: #ebebe7;
+  background: #f2f2f2;
   color: var(--key);
   white-space: nowrap;
 }
-.tag.blocker { background: var(--magenta-wash); color: #9f1450; }
+.tag.blocker { background: var(--magenta-wash); color: #c00; }
 .tag.warning { background: var(--yellow-wash); color: var(--yellow-ink); }
 .tag.info { background: var(--cyan-wash); color: var(--cyan-deep); }
-.tag.ok { background: var(--green-wash); color: #1d6a40; }
+.tag.ok { background: var(--green-wash); color: #0a6330; }
 
 /* ---------- health bar and the record x field heatmap ---------- */
 .colorbar {
@@ -584,4 +598,42 @@ body:has(.login) {
   border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
   padding: 2rem;
+}
+
+/* Loading screen and the interactive mark */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  background: rgb(250 250 250 / 0.72);
+  backdrop-filter: blur(2px);
+  animation: loading-in 0.15s ease-out 0.12s both;
+}
+@keyframes loading-in { from { opacity: 0; } to { opacity: 1; } }
+.loading-screen p { color: var(--key-soft); font-size: 0.8125rem; letter-spacing: 0.01em; }
+.logo-mark { --glow: 0; overflow: visible; cursor: default; }
+.logo-rays line {
+  stroke: var(--key);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: calc(0.25 + var(--glow) * 0.75);
+  transform-origin: 50px 50px;
+  animation: ray-pulse 1.8s ease-in-out infinite;
+}
+.logo-rays line:nth-child(odd) { animation-delay: -0.9s; }
+.logo-bulb { fill: none; stroke: var(--key); stroke-width: 3; }
+.logo-light { fill: var(--key); transition: transform 0.12s ease-out; }
+.logo-mark:hover .logo-bulb { stroke: var(--cyan); }
+.logo-mark:hover .logo-light { fill: var(--cyan); }
+@keyframes ray-pulse {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-rays line { animation: none; }
 }

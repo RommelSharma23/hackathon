@@ -1,6 +1,8 @@
 import 'server-only';
-import { isMissingColumn, NEEDS_MIGRATION, parseAutoApproval } from './auto-approval-config';
-import { FieldLineError, parseFieldLines, type ParsedField } from './field-lines';
+import { isMissingColumn, parseAutoApproval } from './auto-approval-config';
+import { DelimiterError, resolveDelimiter } from './csv-delimiter';
+import type { ParsedField } from './field-lines';
+import { fieldsFromHeaders, readHeaders, TemplateCsvError } from './template-csv';
 import { db, must } from './supabase';
 import { UserError } from './upload-csv';
 
@@ -8,11 +10,11 @@ async function audit(actorId: string, action: string, entityType: string, entity
   must(await db().from('audit_log').insert({ actor_id: actorId, action, entity_type: entityType, entity_id: entityId, before: null, after }).select('id'));
 }
 
-const money = (label: string, raw: FormDataEntryValue | null) => {
-  const s = String(raw ?? '').trim();
-  if (!/^\d{1,8}(\.\d{1,4})?$/.test(s)) throw new UserError(`${label} must be a number like 2.50.`);
-  return Number(s);
-};
+/**
+ * Cost rates are no longer asked for when a template is made. A client that has none gets these, so the
+ * Decide step can still price its options. They are placeholders, not the client's real rates.
+ */
+const DEFAULT_RATES = { currency: 'INR', print: 2.5, postage: 12, ret: 30, sla: 50000 };
 
 /** A short unique client code from the name, e.g. "Acme Bank" -> ACMEBA. */
 async function uniqueCode(name: string): Promise<string> {
@@ -69,6 +71,8 @@ export interface NewTemplateResult {
   fields: number;
   rules: number;
   newClient: boolean;
+  /** false when auto-approval was asked for but the database update for it has not been run. */
+  autoApprovalSaved: boolean;
 }
 
 /** Create a template with its fields and an empty draft rulebook, for an existing or a new client. */
@@ -81,37 +85,37 @@ export async function createTemplate(args: { formData: FormData; actorId: string
   if (templateName.length < 2 || templateName.length > 80) throw new UserError('Give the template a name of 2 to 80 characters, like "Monthly statement".');
   const file = f.get('file');
   if (!(file instanceof File) || file.size === 0) throw new UserError('Choose the template file.');
+  if (!file.name.toLowerCase().endsWith('.csv')) throw new UserError('The template file must be a .csv file. Its first row lists the columns the client sends.');
   if (file.size > 20 * 1024 * 1024) throw new UserError('Template files can be up to 20 MB.');
 
+  // The template CSV's first row defines the fields; the delimiter says how to split it.
+  let delimiter: string;
   let fields: ParsedField[];
   try {
-    fields = parseFieldLines(str('fields'));
+    delimiter = resolveDelimiter(str('delimiter'), str('delimiter_custom'));
+    const headers = readHeaders(new TextDecoder('utf-8').decode(await file.arrayBuffer()), delimiter);
+    fields = fieldsFromHeaders(headers, str('fields'));
   } catch (e) {
-    if (e instanceof FieldLineError) throw new UserError(e.message);
+    if (e instanceof TemplateCsvError || e instanceof DelimiterError) throw new UserError(e.message);
     throw e;
   }
 
-  // Client: an existing one, or a new one that needs cost rates so Decide can price its options.
+  // Client: an existing one, or a new one. One without cost rates gets the defaults.
   let clientId = str('client_id');
   let clientName: string;
   let newClient = false;
-  let rates: { currency: string; print: number; postage: number; ret: number; sla: number } | null = null;
-  const readRates = () => {
-    const currency = str('currency').toUpperCase();
-    if (!/^[A-Z]{3}$/.test(currency)) throw new UserError('Currency is a three-letter code like INR.');
-    return { currency, print: money('Print cost per piece', f.get('print')), postage: money('Postage per piece', f.get('postage')), ret: money('Return mail cost', f.get('return_mail')), sla: money('SLA penalty per day', f.get('sla')) };
-  };
+  let rates: typeof DEFAULT_RATES | null = null;
 
   if (clientId) {
     const c = (await sb.from('clients').select('id, name').eq('id', clientId).maybeSingle()).data as { id: string; name: string } | null;
     if (!c) throw new UserError('That client no longer exists.');
     clientName = c.name;
     const has = (await sb.from('cost_rates').select('id').eq('client_id', clientId).maybeSingle()).data;
-    if (!has && str('print')) rates = readRates();
+    if (!has) rates = DEFAULT_RATES;
   } else {
     clientName = str('new_client_name');
     if (clientName.length < 2 || clientName.length > 80) throw new UserError('Choose an existing client or give the new client a name.');
-    rates = readRates();
+    rates = DEFAULT_RATES;
     newClient = true;
   }
 
@@ -131,10 +135,19 @@ export async function createTemplate(args: { formData: FormData; actorId: string
     const template = await insert<{ id: string }>('templates', { client_id: clientId, name: templateName });
     const safe = file.name.replace(/[^A-Za-z0-9._-]/g, '_');
     const path = `${clientId}/${template.id}/v1/${safe}`;
-    const up = await sb.storage.from('templates').upload(path, Buffer.from(await file.arrayBuffer()), { upsert: true, contentType: file.type || 'application/octet-stream' });
+    const up = await sb.storage.from('templates').upload(path, Buffer.from(await file.arrayBuffer()), { upsert: true, contentType: 'text/csv' });
     if (up.error) throw new Error(up.error.message);
     stored.push(path);
-    const tv = await insert<{ id: string }>('template_versions', { template_id: template.id, version: 1, status: 'draft', file_path: path, created_by: actorId });
+    const tvRow = { template_id: template.id, version: 1, status: 'draft', file_path: path, created_by: actorId };
+    let tv: { id: string };
+    try {
+      // A comma is the column default, so only another delimiter needs the column to exist.
+      tv = await insert<{ id: string }>('template_versions', delimiter === ',' ? tvRow : { ...tvRow, csv_delimiter: delimiter });
+    } catch (e) {
+      if (delimiter !== ',' && isMissingColumn(e instanceof Error ? e.message : undefined))
+        throw new UserError('Saving a delimiter other than a comma needs a one-time database update. Run supabase/migrations/20261219000200_template_csv_delimiter.sql in the Supabase SQL Editor, then try again.');
+      throw e;
+    }
     must(
       await sb
         .from('template_fields')
@@ -145,22 +158,26 @@ export async function createTemplate(args: { formData: FormData; actorId: string
     const rulebook = await insert<{ id: string }>('rulebooks', { client_id: clientId, name: templateName });
     // Only sent when switched on, so a template without auto-approval never depends on the extra columns.
     const auto = parseAutoApproval(f);
+    const baseVersion = { rulebook_id: rulebook.id, version: 1, status: 'draft', template_version_id: tv.id, notes: 'Created with the template', created_by: actorId };
     let version: { id: string };
+    let autoApprovalSaved = true;
     try {
       version = await insert<{ id: string }>('rulebook_versions', {
-        rulebook_id: rulebook.id, version: 1, status: 'draft', template_version_id: tv.id, notes: 'Created with the template', created_by: actorId,
+        ...baseVersion,
         ...(auto.enabled ? { auto_approve_enabled: true, auto_approve_min_clean_pct: auto.minCleanPct } : {}),
       });
     } catch (e) {
-      if (isMissingColumn(e instanceof Error ? e.message : undefined)) throw new UserError(NEEDS_MIGRATION);
-      throw e;
+      if (!auto.enabled || !isMissingColumn(e instanceof Error ? e.message : undefined)) throw e;
+      // The auto-approval columns do not exist yet. Make the template anyway, without that setting.
+      version = await insert<{ id: string }>('rulebook_versions', baseVersion);
+      autoApprovalSaved = false;
     }
 
     const rules = str('starter_rules') === 'on' ? starterRules(fields, version.id, actorId) : [];
     if (rules.length) must(await sb.from('rules').insert(rules).select('id'));
 
     await audit(actorId, 'template.created', 'rulebook', rulebook.id, { template: templateName, client: clientName, newClient, fields: fields.length, rules: rules.length, autoApproval: auto.enabled ? auto.minCleanPct : null });
-    return { rulebookId: rulebook.id, fields: fields.length, rules: rules.length, newClient };
+    return { rulebookId: rulebook.id, fields: fields.length, rules: rules.length, newClient, autoApprovalSaved };
   } catch (e) {
     // Deleting the client or template cascades to everything made under it.
     const roots = made.filter((m) => m.table === 'clients').concat(made.filter((m) => m.table === 'templates'), made.filter((m) => m.table === 'rulebooks'));

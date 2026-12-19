@@ -1,18 +1,16 @@
 import Link from 'next/link';
 import { AppHeader } from '@/components/app-header';
 import { db, must } from '@/server/supabase';
+import { DELIMITER_CHOICES } from '@/server/csv-delimiter';
 import { createTemplateAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-const EXAMPLE = `# One field per line: name, then any of: text number date required pii address max=N from=csv_column
-FirstName required max=40 from=first_name
-LastName required max=40 from=last_name
-Addr1 required max=40 address from=addr1
-City required address
-PIN required max=6 address
-AccountNo pii
-AmountDue number required`;
+const EXAMPLE = `# One line per column that needs settings
+customer_name required max=40
+pin required max=6 address
+id_proof pii
+premium_due number required`;
 
 export default async function NewTemplate({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams;
@@ -26,7 +24,7 @@ export default async function NewTemplate({ searchParams }: { searchParams: Prom
         <header>
           <h1 className="h-page">New template</h1>
           <p className="lede mt-1">
-            Set up a mail piece from scratch: its file, its fields, and the rules that start from them. It is created as a draft, and nothing can be uploaded against it until you publish.
+            Set up a mail piece from scratch: a sample CSV of the client&apos;s file, its delimiter, and the rules that start from them. It is created as a draft, and nothing can be uploaded against it until you publish.
           </p>
         </header>
 
@@ -48,29 +46,38 @@ export default async function NewTemplate({ searchParams }: { searchParams: Prom
               New client name <span>(used only when &quot;a new client&quot; is chosen)</span>
               <input name="new_client_name" className="field" placeholder="Acme Insurance" />
             </label>
-            <div>
-              <p className="label mb-1">Cost rates <span>(needed for a new client; for an existing client only if it has none yet)</span></p>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                <label className="label">Currency<input name="currency" defaultValue="INR" maxLength={3} className="field" /></label>
-                <label className="label">Print per piece<input name="print" inputMode="decimal" placeholder="2.50" className="field" /></label>
-                <label className="label">Postage per piece<input name="postage" inputMode="decimal" placeholder="15.00" className="field" /></label>
-                <label className="label">Return mail cost<input name="return_mail" inputMode="decimal" placeholder="30.00" className="field" /></label>
-                <label className="label">SLA penalty per day<input name="sla" inputMode="decimal" placeholder="50000" className="field" /></label>
-              </div>
-              <p className="muted mt-1 text-xs">The Decide step prices each option from these. They are assumptions about your costs, so use your real rates.</p>
-            </div>
           </section>
 
           <section className="sheet space-y-4">
             <h2 className="h-sec">Template</h2>
             <label className="label">Template name<input name="template_name" required className="field" placeholder="Monthly statement" /></label>
-            <label className="label">Template file <span>(kept with the template; the app does not read it)</span><input type="file" name="file" required className="field !py-[0.3rem]" /></label>
             <label className="label">
-              Fields
-              <textarea name="fields" required rows={9} defaultValue={EXAMPLE} className="field font-mono text-sm" spellCheck={false} />
+              Template CSV <span>(a sample file; its first row lists the columns the client sends)</span>
+              <input type="file" name="file" accept=".csv,text/csv" required className="field !py-[0.3rem]" />
+            </label>
+            <div className="flex flex-wrap items-end gap-4">
+              <label className="label w-56">
+                CSV delimiter
+                <select name="delimiter" defaultValue="comma" className="field">
+                  {DELIMITER_CHOICES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+                </select>
+              </label>
+              <label className="label w-56">
+                Or another character <span>(optional)</span>
+                <input name="delimiter_custom" maxLength={1} className="field" placeholder="#" />
+              </label>
+            </div>
+            <p className="muted text-xs">
+              The delimiter is how the columns in the client&apos;s files are separated. It is used to read this template CSV now, and every file uploaded for this template later.
+              One field is created for each column, as optional text.
+            </p>
+            <label className="label">
+              Field settings <span>(optional)</span>
+              <textarea name="fields" rows={6} className="field font-mono text-sm" placeholder={EXAMPLE} spellCheck={false} />
             </label>
             <p className="muted text-xs">
-              <strong>from=</strong> is the column name in the client&apos;s CSV. Leave it out if the column is named the same as the field. You can add, remove or change fields later on the rulebook page.
+              To mark a field as required, sensitive and so on, add one line per field: the column name, then any of <strong>required</strong>, <strong>pii</strong>, <strong>address</strong>,
+              <strong> number</strong>, <strong>date</strong>, <strong>max=N</strong>. Columns you leave out stay optional text. You can change fields later on the rulebook page.
             </p>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" name="starter_rules" defaultChecked className="mt-1" />

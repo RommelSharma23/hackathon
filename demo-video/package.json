@@ -1,0 +1,25 @@
+{
+  "name": "mailpilot-launch-video",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts LaunchVideo out/launch-video.mp4 --codec=h264 --crf=16",
+    "still": "remotion still src/index.ts LaunchVideo",
+    "capture": "node scripts/capture.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.550",
+    "@remotion/google-fonts": "^4.0.550",
+    "@remotion/transitions": "^4.0.550",
+    "geist": "^1.10.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2"
+  }
+}

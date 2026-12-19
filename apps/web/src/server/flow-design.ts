@@ -322,7 +322,7 @@ async function ensureDraftTemplate(version: RulebookVersionRow): Promise<string>
   const sb = db();
   if (!version.template_version_id) throw new UserError('This rulebook has no template yet.');
   const tv = must(await sb.from('template_versions').select('*').eq('id', version.template_version_id).single()) as {
-    id: string; template_id: string; version: number; status: string; file_path: string;
+    id: string; template_id: string; version: number; status: string; file_path: string; csv_delimiter?: string;
   };
   if (tv.status === 'draft') return tv.id;
 
@@ -330,7 +330,7 @@ async function ensureDraftTemplate(version: RulebookVersionRow): Promise<string>
   const created = must(
     await sb
       .from('template_versions')
-      .insert({ template_id: tv.template_id, version: (latest[0]?.version ?? tv.version) + 1, status: 'draft', file_path: tv.file_path })
+      .insert({ template_id: tv.template_id, version: (latest[0]?.version ?? tv.version) + 1, status: 'draft', file_path: tv.file_path, ...(tv.csv_delimiter ? { csv_delimiter: tv.csv_delimiter } : {}) })
       .select('id')
       .single(),
   ) as { id: string };

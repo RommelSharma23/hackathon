@@ -35,22 +35,6 @@ export async function createJobFromCsv(args: {
 
   const bytes = Buffer.from(await file.arrayBuffer());
   const text = new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/, '');
-  const parsed = Papa.parse<Record<string, string>>(text, {
-    header: true,
-    skipEmptyLines: 'greedy',
-    transformHeader: (h) => h.trim(),
-  });
-  const headers = parsed.meta.fields ?? [];
-  if (headers.length === 0) throw new UserError('The file has no header row.');
-  // A one-column file has no delimiter to detect; that's not a read failure.
-  const fatal = parsed.errors.find(
-    (e) => e.type === 'Quotes' || (e.type === 'Delimiter' && e.code !== 'UndetectableDelimiter'),
-  );
-  if (fatal) throw new UserError(`The file could not be read as CSV: ${fatal.message}`);
-  const rows = parsed.data;
-  if (rows.length === 0) throw new UserError('The file has a header but no data rows.');
-  if (rows.length > MAX_ROWS) throw new UserError(`The file has ${rows.length} rows; the limit is ${MAX_ROWS}.`);
-
   // Which rules apply: the client's latest published rulebook version.
   const rulebooks = must(
     await sb.from('rulebooks').select('id').eq('client_id', clientId).match(args.rulebookId ? { id: args.rulebookId } : {}),
@@ -70,6 +54,27 @@ export async function createJobFromCsv(args: {
   const rulebookVersion = published[0];
   if (!rulebookVersion?.template_version_id)
     throw new UserError('This template has no published rulebook yet. Publish it in Flow design first.');
+
+  // The template says which delimiter its files use. If that column does not exist yet, the delimiter is detected.
+  const tvRow = (await sb.from('template_versions').select('csv_delimiter').eq('id', rulebookVersion.template_version_id).maybeSingle()).data as { csv_delimiter?: string } | null;
+  const delimiter = tvRow?.csv_delimiter || undefined;
+
+  const parsed = Papa.parse<Record<string, string>>(text, {
+    header: true,
+    skipEmptyLines: 'greedy',
+    ...(delimiter ? { delimiter } : {}),
+    transformHeader: (h) => h.trim(),
+  });
+  const headers = parsed.meta.fields ?? [];
+  if (headers.length === 0) throw new UserError('The file has no header row.');
+  // A one-column file has no delimiter to detect; that's not a read failure.
+  const fatal = parsed.errors.find(
+    (e) => e.type === 'Quotes' || (e.type === 'Delimiter' && e.code !== 'UndetectableDelimiter'),
+  );
+  if (fatal) throw new UserError(`The file could not be read as CSV: ${fatal.message}`);
+  const rows = parsed.data;
+  if (rows.length === 0) throw new UserError('The file has a header but no data rows.');
+  if (rows.length > MAX_ROWS) throw new UserError(`The file has ${rows.length} rows; the limit is ${MAX_ROWS}.`);
 
   // Repeat job check: same bytes already processed for this client?
   const hash = createHash('sha256').update(bytes).digest('hex');

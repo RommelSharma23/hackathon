@@ -10,12 +10,11 @@ const LINKS = [
   ['/flow-design', 'Flow design'],
 ] as const;
 
-export function TopNav({ isAdmin = false }: { isAdmin?: boolean }) {
+export function TopNav() {
   const path = usePathname();
-  const links = isAdmin ? [...LINKS, ['/users', 'Users'] as const] : LINKS;
   return (
     <nav className="topnav" aria-label="Main">
-      {links.map(([href, label]) => {
+      {LINKS.map(([href, label]) => {
         // A job page belongs to the dashboard for navigation purposes.
         const active = path === href || path.startsWith(href + '/') || (href === '/dashboard' && path.startsWith('/jobs/'));
         return (

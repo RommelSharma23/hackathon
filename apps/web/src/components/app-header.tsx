@@ -10,7 +10,7 @@ export async function AppHeader() {
     <header className="topbar">
       <div className="topbar-inner">
         <Link href="/dashboard" className="brand">MailPilot</Link>
-        <TopNav isAdmin={user?.role === 'admin' && isAuthOn()} />
+        <TopNav />
         <div className="whoami">
           <p>{user ? `${user.full_name}, ${user.role.replace('_', ' ')}` : 'No user selected'}</p>
           {isAuthOn() && user && (

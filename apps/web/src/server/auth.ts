@@ -91,7 +91,20 @@ export async function signIn(identifier: string, password: string): Promise<{ mu
     mustSetPassword = true;
   } else await fakeVerify(password);
 
-  if (!a || !ok) throw new UserError('Wrong email, name or password.');
+  if (!a || !ok) {
+    // Visible only in the server log (Vercel: Logs). No names, passwords or values.
+    const reason = !a
+      ? 'no active user with that name or email'
+      : a.password_hash
+        ? 'wrong password'
+        : a.role !== 'admin'
+          ? 'no password set, and the setup password is for admins only'
+          : !process.env.APP_PASSWORD
+            ? 'APP_PASSWORD is not set in this deployment'
+            : 'setup password did not match APP_PASSWORD';
+    console.warn(`[sign-in] refused: ${reason}`);
+    throw new UserError('Wrong email, name or password.');
+  }
   await startSession(a);
   await audit(a.id, mustSetPassword ? 'user.signed_in_bootstrap' : 'user.signed_in', a.id, null);
   return { mustSetPassword };
