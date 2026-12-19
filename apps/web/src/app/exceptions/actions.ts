@@ -3,6 +3,8 @@
 import { guardedRedirect } from '@/server/guarded';
 import {
   applyExceptionSuggestion,
+  applyGroupFix,
+  waiveGroup,
   dropExceptionRecord,
   releaseExceptions,
   saveExceptionRecord,
@@ -33,4 +35,12 @@ export async function releaseExceptionsAction(formData: FormData) {
     const r = await releaseExceptions({ jobId: String(formData.get('job_id') ?? ''), recordIds: ids, comment: String(formData.get('comment') ?? ''), user });
     return `${r.count} record${r.count === 1 ? '' : 's'} released. The file for the print room is listed under Late releases below.`;
   });
+}
+
+export async function applyGroupFixAction(formData: FormData) {
+  await run(formData, (user) => applyGroupFix({ key: String(formData.get('key') ?? ''), user }));
+}
+
+export async function waiveGroupAction(formData: FormData) {
+  await run(formData, (user) => waiveGroup({ key: String(formData.get('key') ?? ''), reason: String(formData.get('reason') ?? ''), user }));
 }

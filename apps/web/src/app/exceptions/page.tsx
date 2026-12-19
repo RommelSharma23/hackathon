@@ -1,17 +1,21 @@
 import Link from 'next/link';
 import { AppHeader } from '@/components/app-header';
-import { loadExceptionQueue } from '@/server/exceptions';
+import { loadExceptionQueue, loadProblemGroups } from '@/server/exceptions';
+import { ProblemView } from './problem-view';
 import { dropExceptionAction, releaseExceptionsAction, saveExceptionAction, suggestExceptionAction } from './actions';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
-type Search = { page?: string; error?: string; notice?: string };
+type Search = { page?: string; view?: string; error?: string; notice?: string };
 
 export default async function Exceptions({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
-  const q = await loadExceptionQueue(page);
-  const here = `/exceptions?page=${q.page}`;
+  const byProblem = sp.view === 'problem';
+  const q = await loadExceptionQueue(byProblem ? 1 : page);
+  const problems = byProblem ? await loadProblemGroups() : null;
+  const here = byProblem ? '/exceptions?view=problem' : `/exceptions?page=${q.page}`;
 
   return (
     <>
@@ -33,7 +37,14 @@ export default async function Exceptions({ searchParams }: { searchParams: Promi
           <div><dt>Late releases made</dt><dd>{q.batches.length}</dd></div>
         </dl>
 
-        {q.groups.length === 0 ? (
+        <nav className="flex items-center gap-2 text-sm" aria-label="View">
+          <Link href="/exceptions" className={`pill ${byProblem ? '' : 'on'}`}>By job</Link>
+          <Link href="/exceptions?view=problem" className={`pill ${byProblem ? 'on' : ''}`}>By problem</Link>
+        </nav>
+
+        {problems ? (
+          <ProblemView groups={problems.groups} back={here} />
+        ) : q.groups.length === 0 ? (
           <p className="notice ok">Nothing is held. Every record from released jobs has been mailed or dropped.</p>
         ) : (
           q.groups.map((g) => {
@@ -122,7 +133,7 @@ export default async function Exceptions({ searchParams }: { searchParams: Promi
           })
         )}
 
-        {q.pages > 1 && (
+        {!problems && q.pages > 1 && (
           <nav className="flex items-center gap-4 text-sm">
             {q.page > 1 && <Link href={`/exceptions?page=${q.page - 1}`} className="linkish">Previous</Link>}
             <span className="muted">Page {q.page} of {q.pages}</span>
