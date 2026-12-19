@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import Papa from 'papaparse';
+import { autoApproveJob } from './autopilot';
 import { runChecks } from './run-checks';
 import { db, must } from './supabase';
 
@@ -116,5 +117,8 @@ export async function createJobFromCsv(args: { clientId?: string; rulebookId?: s
     throw e;
   }
 
-  return { jobId: job.id, duplicateOf: prior[0]?.job_id ?? null };
+  // Outside the try above: a refusal here must never delete a job that was checked fine.
+  const auto = await autoApproveJob(job.id, args.actingUserId);
+
+  return { jobId: job.id, duplicateOf: prior[0]?.job_id ?? null, autoApproved: auto.approved, autoNote: auto.reason };
 }

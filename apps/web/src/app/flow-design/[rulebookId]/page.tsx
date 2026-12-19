@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AppHeader } from '@/components/app-header';
 import { loadRulebookDetail } from '@/server/flow-design';
+import { readAutoApproval } from '@/server/auto-approval-config';
+import { testRulebookVersion } from '@/server/rule-score';
 import {
   addFieldAction,
   deleteListAction,
@@ -11,8 +13,10 @@ import {
   publishAction,
   removeFieldAction,
   reviewRuleAction,
+  saveAutoApprovalAction,
   saveListAction,
   startDraftAction,
+  textRulesAction,
   uploadTemplateAction,
 } from './actions';
 import { RuleForm } from './rule-form';
@@ -27,7 +31,7 @@ export default async function RulebookPage({
   searchParams,
 }: {
   params: Promise<{ rulebookId: string }>;
-  searchParams: Promise<{ v?: string; error?: string; notice?: string }>;
+  searchParams: Promise<{ v?: string; test?: string; error?: string; notice?: string }>;
 }) {
   const { rulebookId } = await params;
   const sp = await searchParams;
@@ -37,6 +41,21 @@ export default async function RulebookPage({
 
   const base = `/flow-design/${rulebookId}`;
   const back = current && sp.v ? `${base}?v=${current.id}` : base;
+
+  // Dry run, only when asked: re-checks past jobs' raw rows, writes nothing.
+  let test: Awaited<ReturnType<typeof testRulebookVersion>> = null;
+  let testError: string | null = null;
+  if (sp.test && current) {
+    try {
+      test = await testRulebookVersion(rulebookId, current.id);
+    } catch (e) {
+      testError = e instanceof Error ? e.message : 'The test could not run.';
+    }
+  }
+  const auto = current ? await readAutoApproval(current.id) : null;
+  const testHref =`${base}?${current && sp.v ? `v=${current.id}&` : ''}test=1`;
+  const published = test?.published ?? null;
+  const publishedByCode = new Map((published?.rules ?? []).map((r) => [r.ruleCode, r]));
   const editing = !!current && current.status === 'draft';
   const errors = findings.filter((f) => f.level === 'error');
   const hidden = (extra: Record<string, string> = {}) => (
@@ -122,6 +141,88 @@ export default async function RulebookPage({
             </ul>
           )}
           {editing && errors.length > 0 && <p className="text-sm" style={{ color: 'var(--magenta)' }}>Publishing is blocked until the errors are fixed.</p>}
+        </section>
+
+        <section className="section space-y-3">
+          <h2 className="h-sec">Auto-approval</h2>
+          {auto && !auto.available ? (
+            <p className="notice warn">
+              This needs a one-time database update. Run <code>supabase/migrations/20261218000200_auto_approval_config.sql</code> in the Supabase SQL editor, then reload.
+            </p>
+          ) : editing && auto ? (
+            <form action={saveAutoApprovalAction} className="space-y-3 text-sm">
+              {hidden()}
+              <label className="flex items-start gap-2">
+                <input type="checkbox" name="auto_approve" defaultChecked={auto.config.enabled} className="mt-1" />
+                <span>Approve a file automatically, with no person, when enough of its rows are clean. Preview and Release still need a person.</span>
+              </label>
+              <label className="label max-w-xs">
+                Clean rows needed (%)
+                <input name="auto_approve_pct" inputMode="decimal" defaultValue={auto.config.minCleanPct} className="field" />
+              </label>
+              <button className="btn btn-dark btn-sm">Save</button>
+            </form>
+          ) : (
+            <p className="text-sm">
+              {auto?.config.enabled
+                ? <>On. A file is approved automatically when <b>{auto.config.minCleanPct}%</b> or more of its rows are clean.</>
+                : 'Off. Every file waits for a person to decide and approve it.'}
+            </p>
+          )}
+          <p className="muted text-xs">
+            Never applies to a file with a problem that blocks the whole job, a re-upload, or one that would mail a row with a blocker or sensitive-data issue.
+          </p>
+        </section>
+
+        <section className="section space-y-3">
+          <h2 className="h-sec">Rule score</h2>
+          <p className="muted text-sm">
+            Re-checks the original rows of the last few jobs on this rulebook with v{current?.version ?? '?'} and shows what share of rows pass each rule.
+            Nothing is saved and no job changes.
+          </p>
+          {!test && !testError && <Link href={testHref} className="btn btn-quiet btn-sm">Test rules on past jobs</Link>}
+          {testError && <p role="alert" className="notice error">{testError}</p>}
+          {test && test.totalRows === 0 && <p className="notice">No past jobs with records yet, so there is nothing to test against.</p>}
+          {test && test.totalRows > 0 && (
+            <div className="space-y-3">
+              <p className="text-sm">
+                Tested on <b>{test.totalRows}</b> rows from {test.jobs.length} job{test.jobs.length === 1 ? '' : 's'}:{' '}
+                <span className="muted">{test.jobs.map((j) => `${j.name} (${j.rows})`).join(', ')}</span>
+              </p>
+              <div className="flex flex-wrap gap-6 text-sm">
+                <p>Rows with no issue: <b>{test.tested.cleanPct}%</b>{published && <span className="muted"> (v{published.version}: {published.cleanPct}%)</span>}</p>
+                <p>Rows with no blocker: <b>{test.tested.noBlockerPct}%</b>{published && <span className="muted"> (v{published.version}: {published.noBlockerPct}%)</span>}</p>
+              </div>
+              {test.tested.missingColumns.length > 0 && (
+                <p className="notice warn">
+                  These mapped columns were missing from at least one tested file: {test.tested.missingColumns.join(', ')}.
+                </p>
+              )}
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Rule</th><th>Severity</th><th>Rows flagged</th><th>Rows passing</th>
+                    {published && <th>v{published.version} passing</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {test.tested.rules.map((r) => {
+                    const old = publishedByCode.get(r.ruleCode);
+                    return (
+                      <tr key={r.ruleCode}>
+                        <td><span className="muted mr-2 text-xs">{r.ruleCode}</span>{r.name}</td>
+                        <td><span className={`tag ${r.severity}`}>{r.severity}</span></td>
+                        <td>{r.failing}</td>
+                        <td className="font-semibold">{r.passPct}%</td>
+                        {published && <td className="muted">{old ? `${old.passPct}%` : 'new rule'}</td>}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {test.tested.rules.length === 0 && <p className="muted text-sm">This version has no approved validation rules to score.</p>}
+            </div>
+          )}
         </section>
 
         <section className="section space-y-3">
@@ -242,6 +343,31 @@ export default async function RulebookPage({
                 <input type="file" name="file" accept="application/pdf,.pdf" required />
                 <div><button className="btn btn-primary">Read the PDF</button></div>
                 <p className="muted text-xs">Takes up to a minute or two. Up to 15 MB.</p>
+              </form>
+            </details>
+          )}
+          {editing && (
+            <details className="disclose">
+              <summary className="font-semibold">Write rules in plain English</summary>
+              <form action={textRulesAction} className="body space-y-3 text-sm">
+                {hidden()}
+                <p className="muted">
+                  Type one requirement per line and Gemini turns them into rules using the template&apos;s field names. Your text and the field names are sent to Google, nothing else.
+                  Each rule is checked the same way as at publish, so one that refers to a field the template does not have is left out and listed.
+                </p>
+                <textarea
+                  name="text"
+                  rows={6}
+                  required
+                  className="field"
+                  placeholder={'PIN must be exactly 6 digits\nState must be one of DL, MH, KA, TN, WB\nPremium must be between 1 and 500000\nCustomer name must not be NULL'}
+                />
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" name="approve_now" className="mt-1" />
+                  <span>Approve them straight away. Left unticked, they wait as pending until you approve each one.</span>
+                </label>
+                <div><button className="btn btn-primary">Turn into rules</button></div>
+                <p className="muted text-xs">Takes a few seconds. Up to 6,000 characters. Always read the result: the AI can misread a sentence.</p>
               </form>
             </details>
           )}

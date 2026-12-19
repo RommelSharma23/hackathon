@@ -45,7 +45,11 @@ export default async function Approve({ params, searchParams }: { params: Promis
         <div className="max-w-2xl space-y-6">
           <section className="sheet space-y-3 text-sm">
             <h2 className="h-sec">{TITLE[decision.strategy]}</h2>
-            <p className="muted">Proposed by {decider ?? 'unknown'}.</p>
+            {decision.rationale?.startsWith('Auto-approved') ? (
+              <p className="notice ok">Approved automatically. No person reviewed this decision. You can still send it back to Resolve from Preview.</p>
+            ) : (
+              <p className="muted">Proposed by {decider ?? 'unknown'}.</p>
+            )}
             {decision.rationale && <p>Reason: {decision.rationale}</p>}
             {est && (
               <dl className="ledger">
@@ -75,7 +79,7 @@ export default async function Approve({ params, searchParams }: { params: Promis
                   </div>
                   {a.status !== 'pending' && (
                     <p className="muted">
-                      {a.approver ?? 'unknown'}
+                      {a.approver ?? (a.status === 'approved' && a.comment?.startsWith('Auto-approved') ? 'System (auto-approval)' : 'unknown')}
                       {a.decided_at ? `, ${new Date(a.decided_at).toLocaleString()}` : ''}
                       {a.comment ? `. “${a.comment}”` : ''}
                     </p>

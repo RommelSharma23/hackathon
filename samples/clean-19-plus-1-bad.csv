@@ -1,0 +1,21 @@
+first_name,last_name,addr1,city,state,pin,account_no,amount_due
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000001,201.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000002,202.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000003,203.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000004,204.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000005,205.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000006,206.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000007,207.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000008,208.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000009,209.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000010,2010.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000011,2011.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000012,2012.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000013,2013.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000014,2014.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000015,2015.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000016,2016.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000017,2017.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000018,2018.00
+meera,iyer,9 Lake View,Delhi,DL,110001,3000000019,2019.00
+NULL,iyer,9 Lake View,Delhi,DL,110001,3000000099,10.00

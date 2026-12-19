@@ -80,6 +80,25 @@ export default async function NewTemplate({ searchParams }: { searchParams: Prom
             </label>
           </section>
 
+          <section className="sheet space-y-3">
+            <h2 className="h-sec">Auto-approval</h2>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="auto_approve" className="mt-1" />
+              <span>
+                Approve a file automatically, with no person, when enough of its rows are clean. Decide and Approve are done by the system.
+                Preview and Release still need a person. Off by default.
+              </span>
+            </label>
+            <label className="label max-w-xs">
+              Clean rows needed (%) <span>(50 to 100)</span>
+              <input name="auto_approve_pct" inputMode="decimal" defaultValue="95" className="field" />
+            </label>
+            <p className="muted text-xs">
+              Flagged rows that a rule says to hold go to the Exceptions queue. A file is never approved automatically if it has a problem that blocks the whole job,
+              is a re-upload, or would mail a row with a blocker or sensitive-data issue. You can change this later on the rulebook page, in a draft.
+            </p>
+          </section>
+
           <button className="btn btn-primary">Create the template</button>
         </form>
       </main>

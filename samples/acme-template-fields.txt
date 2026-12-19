@@ -1,0 +1,11 @@
+# Paste everything below into the Fields box on New template
+CustomerName required max=40 from=customer_name
+Addr1 required max=40 address from=addr1
+Addr2 max=40 address from=addr2
+City required max=30 address from=city
+State required max=2 address from=state
+PIN required max=6 address from=pin
+PolicyNo required max=12 from=policy_no
+PremiumDue number required from=premium_due
+DueDate date required from=due_date
+IDProof pii from=id_proof

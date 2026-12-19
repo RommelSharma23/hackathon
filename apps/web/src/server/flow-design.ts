@@ -143,6 +143,12 @@ async function requireDraft(versionId: string): Promise<RulebookVersionRow> {
   return v;
 }
 
+function autoApprovalOf(source: RulebookVersionRow | undefined): Record<string, unknown> {
+  const s = source as (RulebookVersionRow & { auto_approve_enabled?: boolean; auto_approve_min_clean_pct?: number | string }) | undefined;
+  if (!s || s.auto_approve_enabled === undefined) return {};
+  return { auto_approve_enabled: s.auto_approve_enabled, auto_approve_min_clean_pct: s.auto_approve_min_clean_pct };
+}
+
 /** Create the next draft as a copy of the latest published version (rules, lists, template link). */
 export async function startDraft(rulebookId: string, actorId: string): Promise<string> {
   const sb = db();
@@ -161,6 +167,8 @@ export async function startDraft(rulebookId: string, actorId: string): Promise<s
         template_version_id: source?.template_version_id ?? null,
         notes: source ? `Copied from v${source.version}` : null,
         created_by: actorId,
+        // Carry the auto-approval setting forward. Absent (undefined) until the SQL update is run.
+        ...autoApprovalOf(source),
       })
       .select('id')
       .single(),

@@ -1,4 +1,5 @@
 import 'server-only';
+import { isMissingColumn, NEEDS_MIGRATION, parseAutoApproval } from './auto-approval-config';
 import { FieldLineError, parseFieldLines, type ParsedField } from './field-lines';
 import { db, must } from './supabase';
 import { UserError } from './upload-csv';
@@ -142,12 +143,23 @@ export async function createTemplate(args: { formData: FormData; actorId: string
     );
 
     const rulebook = await insert<{ id: string }>('rulebooks', { client_id: clientId, name: templateName });
-    const version = await insert<{ id: string }>('rulebook_versions', { rulebook_id: rulebook.id, version: 1, status: 'draft', template_version_id: tv.id, notes: 'Created with the template', created_by: actorId });
+    // Only sent when switched on, so a template without auto-approval never depends on the extra columns.
+    const auto = parseAutoApproval(f);
+    let version: { id: string };
+    try {
+      version = await insert<{ id: string }>('rulebook_versions', {
+        rulebook_id: rulebook.id, version: 1, status: 'draft', template_version_id: tv.id, notes: 'Created with the template', created_by: actorId,
+        ...(auto.enabled ? { auto_approve_enabled: true, auto_approve_min_clean_pct: auto.minCleanPct } : {}),
+      });
+    } catch (e) {
+      if (isMissingColumn(e instanceof Error ? e.message : undefined)) throw new UserError(NEEDS_MIGRATION);
+      throw e;
+    }
 
     const rules = str('starter_rules') === 'on' ? starterRules(fields, version.id, actorId) : [];
     if (rules.length) must(await sb.from('rules').insert(rules).select('id'));
 
-    await audit(actorId, 'template.created', 'rulebook', rulebook.id, { template: templateName, client: clientName, newClient, fields: fields.length, rules: rules.length });
+    await audit(actorId, 'template.created', 'rulebook', rulebook.id, { template: templateName, client: clientName, newClient, fields: fields.length, rules: rules.length, autoApproval: auto.enabled ? auto.minCleanPct : null });
     return { rulebookId: rulebook.id, fields: fields.length, rules: rules.length, newClient };
   } catch (e) {
     // Deleting the client or template cascades to everything made under it.

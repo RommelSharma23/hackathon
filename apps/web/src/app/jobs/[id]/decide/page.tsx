@@ -116,8 +116,6 @@ export default async function Decide({ params, searchParams }: { params: Promise
                   <tr>
                     <th />
                     <th className="min-w-[13rem]">Option</th>
-                    <th className="num">Mails now</th>
-                    <th className="num">Held</th>
                     <th className="num">Print and postage</th>
                     <th className="num">Bad-mail risk</th>
                     <th className="num">SLA penalty</th>
@@ -140,8 +138,6 @@ export default async function Decide({ params, searchParams }: { params: Promise
                           {second[s] && <div className="text-xs" style={{ color: 'var(--yellow-ink)' }}>Needs a second approver, because sensitive data goes out.</div>}
                           {!ok && <div className="muted text-xs">Not available: the job is blocked.</div>}
                         </td>
-                        <td className="num">{o.mailCount}</td>
-                        <td className="num">{o.heldCount}</td>
                         <td className="num">{money(cur, o.mailingCost)}</td>
                         <td className="num">
                           {money(cur, o.badMailCost)}

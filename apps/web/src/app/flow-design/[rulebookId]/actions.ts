@@ -1,5 +1,6 @@
 'use server';
 
+import { parseAutoApproval, saveAutoApproval } from '@/server/auto-approval-config';
 import { guardedRedirect } from '@/server/guarded';
 import {
   addTemplateField,
@@ -14,7 +15,7 @@ import {
   startDraft,
   uploadTemplateFile,
 } from '@/server/flow-design';
-import { extractRulesFromPdf } from '@/server/extract-rules';
+import { convertTextToRules, extractRulesFromPdf } from '@/server/extract-rules';
 import { UserError } from '@/server/upload-csv';
 
 const run = (formData: FormData, fn: Parameters<typeof guardedRedirect>[1]['fn']) => {
@@ -45,6 +46,13 @@ export async function publishAction(formData: FormData) {
   });
 }
 
+export async function saveAutoApprovalAction(formData: FormData) {
+  await run(formData, async (u) => {
+    await saveAutoApproval(versionId(formData), parseAutoApproval(formData), u.id);
+    return 'Auto-approval setting saved to the draft. It applies once the draft is published.';
+  });
+}
+
 export async function saveRuleAction(formData: FormData) {
   await run(formData, async (u) => {
     const ruleId = String(formData.get('rule_id') ?? '') || null;
@@ -70,6 +78,21 @@ export async function extractRulesAction(formData: FormData) {
       : '';
     if (r.added.length === 0) return `No usable rules were found in that PDF.${skipped}`;
     return `${r.added.length} rule${r.added.length === 1 ? '' : 's'} added as pending. Review each one below; pending rules do not run.${skipped}`;
+  });
+}
+
+export async function textRulesAction(formData: FormData) {
+  await run(formData, async (u) => {
+    const approve = formData.get('approve_now') === 'on';
+    const r = await convertTextToRules({ versionId: versionId(formData), text: String(formData.get('text') ?? ''), approve, actorId: u.id });
+    const skipped = r.skipped.length
+      ? ` ${r.skipped.length} left out: ${r.skipped.slice(0, 3).map((s) => `${s.name} (${s.reason})`).join('; ')}${r.skipped.length > 3 ? '; …' : ''}`
+      : '';
+    if (r.added.length === 0) return `No rules could be made from that text.${skipped}`;
+    const n = `${r.added.length} rule${r.added.length === 1 ? '' : 's'}`;
+    return approve
+      ? `${n} added and approved. Check them below; they run once this draft is published.${skipped}`
+      : `${n} added as pending. Review each one below; pending rules do not run.${skipped}`;
   });
 }
 

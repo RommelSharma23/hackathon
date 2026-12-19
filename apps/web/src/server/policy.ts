@@ -10,3 +10,18 @@
  * keeps the second approval it asked for.
  */
 export const REQUIRE_SECOND_APPROVER = false;
+
+/**
+ * Auto-approval. Right after an upload is checked, a job whose rows are clean enough is
+ * decided and approved by the system, with no person in the loop. Preview and Release
+ * still need a person.
+ *
+ * Each rulebook version opts in and sets its own threshold (New template, or the Auto-approval
+ * section of a draft). This is only the master switch: false turns it off for every rulebook.
+ *
+ * Even above the threshold a job is never auto-approved when: it has a file-level problem or
+ * a block_job rule, it is a re-upload of an earlier file, its client has no cost rates, or a
+ * row that would be mailed has a blocker or a sensitive-data issue. Flagged rows that a rule
+ * says to hold are held back (the "release clean, hold the rest" option), and the rest go on.
+ */
+export const AUTO_APPROVE_ENABLED = true;
