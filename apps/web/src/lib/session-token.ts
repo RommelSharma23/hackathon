@@ -1,6 +1,10 @@
 /**
- * Signed session cookie value: "<userId>.<expiryMs>.<signature>". Uses Web Crypto only, so the
- * same code runs in the middleware (edge) and in server actions (node).
+ * Signed session cookie: "<userId>.<expiryMs>.<fingerprint>.<signature>". Web Crypto only, so
+ * the same code runs in the middleware (edge) and in server actions (node).
+ *
+ * The fingerprint is a short hash of the user's current password hash. The middleware only
+ * checks the signature; the server also compares the fingerprint, so changing or resetting a
+ * password signs that user out everywhere.
  */
 const enc = new TextEncoder();
 
@@ -20,35 +24,33 @@ const hmacKey = (secret: string) =>
 export const SESSION_COOKIE = 'mp_session';
 export const SESSION_DAYS = 7;
 
-export async function signSession(userId: string, secret: string): Promise<string> {
-  const payload = `${userId}.${Date.now() + SESSION_DAYS * 86_400_000}`;
+export async function signSession(userId: string, fingerprint: string, secret: string): Promise<string> {
+  const payload = `${userId}.${Date.now() + SESSION_DAYS * 86_400_000}.${fingerprint}`;
   const sig = await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(payload));
   return `${payload}.${toB64Url(sig)}`;
 }
 
-/** The user id inside a valid, unexpired token, otherwise null. */
-export async function readSession(token: string | undefined, secret: string): Promise<string | null> {
+/** Who a valid, unexpired token belongs to, otherwise null. */
+export async function readSession(token: string | undefined, secret: string): Promise<{ userId: string; fingerprint: string } | null> {
   if (!token) return null;
-  const [userId, exp, sig] = token.split('.');
-  if (!userId || !exp || !sig) return null;
+  const [userId, exp, fingerprint, sig] = token.split('.');
+  if (!userId || !exp || !fingerprint || !sig) return null;
   try {
-    const ok = await crypto.subtle.verify('HMAC', await hmacKey(secret), fromB64Url(sig), enc.encode(`${userId}.${exp}`));
+    const ok = await crypto.subtle.verify('HMAC', await hmacKey(secret), fromB64Url(sig), enc.encode(`${userId}.${exp}.${fingerprint}`));
     if (!ok || Number(exp) < Date.now()) return null;
-    return userId;
+    return { userId, fingerprint };
   } catch {
     return null;
   }
 }
 
 /**
- * on:     APP_PASSWORD is set, so everyone must sign in.
- * off:    not set, in development only, so local work stays frictionless.
- * broken: not set in production. Nobody can sign in, which is safer than leaving the app open.
+ * on:  everyone signs in. The default, in every environment.
+ * off: only in development, with AUTH_DISABLED=1. Ignored in production, so it cannot be left on by mistake.
  */
-export function authMode(): 'on' | 'off' | 'broken' {
-  if (process.env.APP_PASSWORD) return 'on';
-  return process.env.NODE_ENV === 'production' ? 'broken' : 'off';
+export function authMode(): 'on' | 'off' {
+  return process.env.AUTH_DISABLED === '1' && process.env.NODE_ENV !== 'production' ? 'off' : 'on';
 }
 
-/** Changing the password invalidates every session. */
-export const sessionSecret = () => `mailpilot:${process.env.AUTH_SECRET ?? ''}:${process.env.APP_PASSWORD ?? ''}`;
+/** Signing key. AUTH_SECRET if set, otherwise derived from the server's own database key. */
+export const sessionSecret = () => `mailpilot:${process.env.AUTH_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || ''}`;

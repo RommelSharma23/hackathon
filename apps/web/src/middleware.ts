@@ -11,7 +11,7 @@ export async function middleware(req: NextRequest) {
   if (mode === 'off') return NextResponse.next();
   if (pathname === '/login' || pathname === '/api/inbox/upload') return NextResponse.next();
 
-  if (mode === 'on' && (await readSession(req.cookies.get(SESSION_COOKIE)?.value, sessionSecret()))) return NextResponse.next();
+  if (await readSession(req.cookies.get(SESSION_COOKIE)?.value, sessionSecret())) return NextResponse.next();
 
   const url = req.nextUrl.clone();
   url.pathname = '/login';
