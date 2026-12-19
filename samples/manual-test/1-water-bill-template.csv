@@ -1,0 +1,3 @@
+account_no|customer_name|mobile|address_line1|city|pin|connection_type|gst_no|bill_month|units_kl|amount_due|due_date|id_ref
+4521|Anil Kumar|9876543210|12 MG Road|Pune|411001|DOMESTIC||2026-11|1250|845.50|10/12/2026|XXXXXXXX4521
+4600|Shree Traders|9822012345|5 Market Yard|Pune|411037|COMMERCIAL|27AAPFU0939F1ZV|2026-11|8400|5320.00|10/12/2026|XXXXXXXX4600

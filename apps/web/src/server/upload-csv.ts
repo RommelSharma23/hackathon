@@ -132,5 +132,5 @@ export async function createJobFromCsv(args: {
   // Outside the try above: a refusal here must never delete a job that was checked fine.
   const auto = await autoApproveJob(job.id, args.actingUserId);
 
-  return { jobId: job.id, duplicateOf: prior[0]?.job_id ?? null, autoApproved: auto.approved, autoNote: auto.reason };
+  return { jobId: job.id, duplicateOf: prior[0]?.job_id ?? null, autoApproved: auto.approved, autoTried: auto.tried, autoNote: auto.reason };
 }

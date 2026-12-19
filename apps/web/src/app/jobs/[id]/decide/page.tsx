@@ -93,7 +93,7 @@ export default async function Decide({ params, searchParams }: { params: Promise
             {latest && <> The current decision is <strong>{LABEL[latest.strategy].title}</strong>.</>}
           </p>
           <Link
-            href={`/jobs/${id}/${job.status === 'awaiting_approval' ? 'approve' : job.status === 'previewing' ? 'preview' : 'release'}`}
+            href={`/jobs/${id}/${job.status === 'awaiting_approval' ? 'approve' : 'release'}`}
             className="btn btn-primary"
           >
             Go to the current step

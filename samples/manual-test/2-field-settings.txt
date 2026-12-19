@@ -1,0 +1,10 @@
+account_no required
+customer_name required max=40
+mobile required max=10
+address_line1 required address
+city required address
+pin required max=6 address
+amount_due number required
+units_kl number
+due_date date
+id_ref pii

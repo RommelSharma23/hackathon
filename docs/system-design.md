@@ -91,7 +91,8 @@ samples/                 demo CSVs, a template HTML, a spec PDF, field list
 | `policy.ts` | two code-level switches: `REQUIRE_SECOND_APPROVER`, `AUTO_APPROVE_ENABLED` |
 | `upload-csv.ts` | parse CSV, pick rulebook, dedupe by hash, create job, store file, run checks, try auto-approve. Also defines `UserError` |
 | `run-checks.ts` | `loadRuleset`, `runChecks` (steps 1-3), `healthScore`, column profiling |
-| `autopilot.ts` | `autoApproveJob`: system decision + approval for clean jobs |
+| `autopilot.ts` | `autoApproveJob`: for clean jobs, system decision + approval, then preview, release and close-out (stops at Preview on merge-field problems) |
+| `extract-pdf.ts` | `extractFromPdfs`: AI reads records out of PDFs into a template's columns; drafts kept in `job-files` for review on `/extract/[id]` |
 | `auto-approval-config.ts` | per-rulebook-version auto-approve settings (read, parse, save), tolerant of the migration not being applied |
 | `workflow.ts` | steps 5-8: job context, cost compare, decision, approval, preview, release, output pack ZIP |
 | `resolve.ts` | step 4: edit, apply suggestion, waive, **recheck**, issue loading, signed source links |
@@ -163,6 +164,16 @@ Notable details:
 - A rulebook mapping a CSV column that is missing from the file becomes a **file-level blocker issue** (`record_id: null`) and caps the health score at 50 (`run-checks.ts:249-311`).
 - Health score = `100 × (1 − Σ worst-severity weight / records)`, weights blocker 1, warning 0.4, info 0.1 (`SEVERITY_WEIGHT`, `healthScore`).
 - Auto-approval refuses when: disabled globally or per version, job isn't `summary`, duplicate upload, `jobBlocked`, clean % below threshold, any to-be-mailed row has a blocker, or any to-be-mailed row has a `pii` issue (`autopilot.ts:36-60`).
+
+### A2. PDFs → review → CSV → checked job
+
+Entry: the same Dashboard box. When the upload is PDFs (up to 20, 10 MB each), `uploadCsv` calls `extractFromPdfs` (`extract-pdf.ts`) instead of `createJobFromCsv`.
+- Columns come from the published template's CSV header (`readHeaders`); its first sample row is sent as the format example for each column.
+- One `generateJsonFromPdf` call per PDF, three at a time. A PDF may hold one record (a bill) or many (a register); the AI returns all it finds, every value as a string copied as printed, plus `unsure` columns and the page. `normalizeExtraction` and `flagRecordCounts` (`packages/job-logic/src/extraction.ts`) keep only template columns, report PDFs with no record, and flag a multi-record PDF in a batch of single-record ones.
+- The draft (rows, per-PDF counts, failures) and the PDFs go to `job-files` under `extractions/{id}/`; no database table. Audit: `pdf.extracted`.
+- `/extract/[id]` shows an editable grid (unsure cells yellow, blank required cells magenta). Save rewrites the draft; Download CSV serves `rowsToCsv` of the saved rows; Create job builds the CSV in the template's delimiter and calls `createJobFromCsv`, so checks, re-upload detection and auto-approval apply unchanged. Audit: `job.created_from_pdf`. A draft that made a job is locked to it.
+- This is the one path that sends record values to the AI provider (the PDF itself). It runs only on a person's upload, and the upload box says so.
+- **Per-template settings** (`pdf-settings.ts`, column `rulebook_versions.pdf_extraction`, migration `20261220000100_pdf_extraction.sql`): on/off (**off by default**), a "label on the PDF" per column, extra instructions, and an AI model for this template's PDFs (Claude only; '' = app default). Edited on the rulebook page under **Reading from PDF** in a draft, live on publish, carried into new drafts (`pdfSettingsOf` in `flow-design.ts`), like auto-approval. Before the migration every template reads as off. The Dashboard marks templates that accept PDFs with "· PDF". Audit: `rulebook.pdf_settings_set` (counts and model only).
 
 ### B. Decide → approve → preview → release (steps 5-8)
 
@@ -285,7 +296,7 @@ Created in the init migration: `templates`, `rulebooks`, `job-files`, `previews`
 
 | Bucket | Written by | Path |
 |---|---|---|
-| `job-files` | `upload-csv.ts:96` | `{clientId}/{jobId}/{fileName}` |
+| `job-files` | `upload-csv.ts:96`; `extract-pdf.ts` | `{clientId}/{jobId}/{fileName}`; PDF extractions under `extractions/{id}/` (`draft.json`, `pdf/`) |
 | `outputs` | `workflow.ts:809` (pack), `exceptions.ts:251` (late CSV) | `{clientId}/{jobId}/output-pack.zip` |
 | `templates` | `flow-design.ts:394`, `new-template.ts:134` | per-client/template path |
 | `rulebooks` | `extract-rules.ts:141` (spec PDFs) | read back via 1-hour signed URLs (`resolve.ts:216`) |

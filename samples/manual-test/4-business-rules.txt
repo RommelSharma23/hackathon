@@ -1,0 +1,5 @@
+amount_due must be above 0
+units_kl cannot be negative
+pin must be exactly 6 digits
+mobile must be exactly 10 digits
+if connection_type is COMMERCIAL then gst_no is required

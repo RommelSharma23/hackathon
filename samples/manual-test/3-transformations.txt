@@ -1,0 +1,8 @@
+account_no: digits_only | pad_left 8 "0" | prefix "WA"
+customer_name: collapse_spaces | title
+mobile: digits_only
+pin: digits_only
+connection_type: trim | upper
+gst_no: upper
+units_kl: replace "," ""
+due_date: date "DD/MM/YYYY" "YYYY-MM-DD"

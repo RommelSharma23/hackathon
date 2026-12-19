@@ -24,12 +24,11 @@ export const JOB_STEPS = [
   ['resolve', 'Resolve'],
   ['decide', 'Decide'],
   ['approve', 'Approve'],
-  ['preview', 'Preview'],
+  // Preview, release and close-out share one page, in that order.
   ['release', 'Release'],
-  ['close', 'Close-out'],
 ] as const;
 
-/** Index into JOB_STEPS of the step a job in this status is waiting at (7 = everything done). */
+/** Index into JOB_STEPS of the step a job in this status is waiting at (5 = everything done). */
 export function currentStepIndex(status: string): number {
   switch (status) {
     case 'uploaded':
@@ -44,15 +43,13 @@ export function currentStepIndex(status: string): number {
     case 'awaiting_approval':
       return 3;
     case 'previewing':
-      return 4;
     case 'releasing':
-      return 5;
     case 'released':
     case 'held':
     case 'rejected':
-      return 6;
+      return 4;
     case 'closed':
-      return 7;
+      return 5;
     default:
       return 0;
   }
@@ -65,12 +62,10 @@ export function nextStepPath(jobId: string, status: string): string {
     case 'awaiting_approval':
       return `${base}/approve`;
     case 'previewing':
-      return `${base}/preview`;
     case 'releasing':
     case 'released':
-      return `${base}/release`;
     case 'closed':
-      return `${base}/close`;
+      return `${base}/release`;
     case 'held':
     case 'rejected':
       return `${base}/decide`;
@@ -83,4 +78,41 @@ export function nextStepPath(jobId: string, status: string): string {
 
 export function fmtDateTime(iso: string): string {
   return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+/** The person-shaped next step for a job, grouped the way the Dashboard's "Needs you" panel counts them. */
+export type NextBucket = 'resolve' | 'decide' | 'approve' | 'release' | 'close';
+export const NEXT_BUCKETS: { key: NextBucket; label: string; hint: string }[] = [
+  { key: 'resolve', label: 'Resolve', hint: 'flagged rows to fix or waive' },
+  { key: 'decide', label: 'Decide', hint: 'choose what to release' },
+  { key: 'approve', label: 'Approve', hint: 'a decision waiting for sign-off' },
+  { key: 'release', label: 'Preview & release', hint: 'approved, ready to go out' },
+  { key: 'close', label: 'Close out', hint: 'released, held or rejected' },
+];
+
+export function nextAction(jobId: string, status: string): { bucket: NextBucket | null; label: string; href: string } {
+  const base = `/jobs/${jobId}`;
+  switch (status) {
+    case 'uploaded':
+    case 'checking':
+      return { bucket: null, label: 'Checking…', href: `${base}/summary` };
+    case 'summary':
+    case 'resolving':
+    case 'rechecking':
+      return { bucket: 'resolve', label: 'Resolve', href: status === 'summary' ? `${base}/summary` : `${base}/resolve` };
+    case 'deciding':
+      return { bucket: 'decide', label: 'Decide', href: `${base}/decide` };
+    case 'awaiting_approval':
+      return { bucket: 'approve', label: 'Approve', href: `${base}/approve` };
+    case 'previewing':
+      return { bucket: 'release', label: 'Preview', href: `${base}/release#preview` };
+    case 'releasing':
+      return { bucket: 'release', label: 'Release', href: `${base}/release#release` };
+    case 'released':
+    case 'held':
+    case 'rejected':
+      return { bucket: 'close', label: 'Close out', href: `${base}/release#close` };
+    default:
+      return { bucket: null, label: 'View', href: nextStepPath(jobId, status) };
+  }
 }

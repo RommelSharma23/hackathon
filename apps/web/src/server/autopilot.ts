@@ -3,30 +3,35 @@ import { DEFAULT_ASSUMPTIONS, releaseSet, type ReleaseStrategy } from '@mailqa/j
 import { readAutoApproval } from './auto-approval-config';
 import { AUTO_APPROVE_ENABLED } from './policy';
 import { db, must } from './supabase';
-import { createDecision, loadJobContext } from './workflow';
+import { closeJob } from './closeout';
+import { confirmPreview, createDecision, loadJobContext, loadPreviewView, releaseJob } from './workflow';
 
 export interface AutoApproveResult {
   approved: boolean;
-  /** Why it was or was not approved, in plain words. */
+  /** True when the template has auto-approval on, so a "no" is worth telling the uploader about. */
+  tried: boolean;
+  /** Why it was or was not approved, and how far the system took it, in plain words. */
   reason: string;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
- * Decide and approve a freshly checked job on the system's behalf when it is clean enough.
- * Never throws: on any problem the job is simply left for a person, exactly as before.
+ * Run a freshly checked job on the system's behalf when it is clean enough: decide, approve,
+ * confirm the preview, release and close out, through the same functions a person's buttons use.
+ * Never throws: on any problem the job is left for a person at the step it had reached.
  */
 export async function autoApproveJob(jobId: string, uploaderId: string | null): Promise<AutoApproveResult> {
   try {
     return await tryAutoApprove(jobId, uploaderId);
   } catch (e) {
-    return { approved: false, reason: `Auto-approval skipped: ${e instanceof Error ? e.message : 'unknown error'}` };
+    return { approved: false, tried: true, reason: `Auto-approval skipped: ${e instanceof Error ? e.message : 'unknown error'}` };
   }
 }
 
 async function tryAutoApprove(jobId: string, uploaderId: string | null): Promise<AutoApproveResult> {
-  const no = (reason: string): AutoApproveResult => ({ approved: false, reason });
+  let tried = false;
+  const no = (reason: string): AutoApproveResult => ({ approved: false, tried, reason });
   if (!AUTO_APPROVE_ENABLED) return no('Auto-approval is switched off for the whole app.');
   if (!uploaderId) return no('No user to record the decision against.');
 
@@ -35,6 +40,7 @@ async function tryAutoApprove(jobId: string, uploaderId: string | null): Promise
   // The rulebook version this job was checked with decides whether, and how strictly.
   const { config } = await readAutoApproval(ctx.job.rulebook_version_id);
   if (!config.enabled) return no('Auto-approval is not turned on for this template.');
+  tried = true;
   const threshold = config.minCleanPct;
   const total = ctx.records.length;
   if (ctx.job.status !== 'summary' || total === 0) return no('The job is not ready for a decision.');
@@ -89,5 +95,30 @@ async function tryAutoApprove(jobId: string, uploaderId: string | null): Promise
       })
       .select('id'),
   );
-  return { approved: true, reason: note };
+  return { approved: true, tried, reason: `${note} ${await finishAutomatically(jobId, uploaderId)}` };
+}
+
+/**
+ * After an auto-approval: preview, release and close-out with no person. Stops at the first step that
+ * needs a person, and says where, so the job waits there exactly as if someone had pressed the buttons so far.
+ */
+async function finishAutomatically(jobId: string, actorId: string): Promise<string> {
+  let step = 'preview';
+  try {
+    const pv = await loadPreviewView(jobId);
+    const problems = pv?.view?.problems.length ?? 0;
+    // Going past merge-field problems needs a person's written reason, which the system can't give.
+    if (problems > 0)
+      return `Stopped at Preview: ${problems} merge-field problem${problems === 1 ? '' : 's'} would print badly, so a person must look before release.`;
+    await confirmPreview({ jobId, actorId, proceedReason: '', auto: true });
+
+    step = 'release';
+    const r = await releaseJob({ jobId, actorId, auto: true });
+
+    step = 'close-out';
+    await closeJob({ jobId, actorId, auto: true });
+    return `Previewed, released (${r.released} to print, ${r.held} held) and closed out automatically.`;
+  } catch (e) {
+    return `Stopped at ${step}: ${e instanceof Error ? e.message : 'unknown error'} A person can carry on from the Release page.`;
+  }
 }

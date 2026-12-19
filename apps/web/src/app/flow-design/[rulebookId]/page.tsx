@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { AppHeader } from '@/components/app-header';
 import { loadRulebookDetail } from '@/server/flow-design';
 import { readAutoApproval } from '@/server/auto-approval-config';
+import { modelLabel, pdfModelsOffered, readPdfSettings, readTemplateColumns } from '@/server/pdf-settings';
 import { testRulebookVersion } from '@/server/rule-score';
 import {
   addFieldAction,
@@ -14,6 +15,7 @@ import {
   removeFieldAction,
   reviewRuleAction,
   saveAutoApprovalAction,
+  savePdfSettingsAction,
   saveListAction,
   startDraftAction,
   textRulesAction,
@@ -53,6 +55,17 @@ export default async function RulebookPage({
     }
   }
   const auto = current ? await readAutoApproval(current.id) : null;
+  const pdf = current ? await readPdfSettings(current.id) : null;
+  // The template's columns, to label; only needed when the draft is open for editing.
+  let pdfColumns: Awaited<ReturnType<typeof readTemplateColumns>> | null = null;
+  if (current?.status === 'draft' && current.template_version_id && pdf?.available) {
+    try {
+      pdfColumns = await readTemplateColumns(current.template_version_id);
+    } catch {
+      pdfColumns = null;
+    }
+  }
+  const models = pdfModelsOffered();
   const testHref =`${base}?${current && sp.v ? `v=${current.id}&` : ''}test=1`;
   const published = test?.published ?? null;
   const publishedByCode = new Map((published?.rules ?? []).map((r) => [r.ruleCode, r]));
@@ -154,7 +167,7 @@ export default async function RulebookPage({
               {hidden()}
               <label className="flex items-start gap-2">
                 <input type="checkbox" name="auto_approve" defaultChecked={auto.config.enabled} className="mt-1" />
-                <span>Approve a file automatically, with no person, when enough of its rows are clean. Preview and Release still need a person.</span>
+                <span>Run a file all the way to release and close-out automatically, with no person, when enough of its rows are clean. It stops at Preview for a person if values would print badly.</span>
               </label>
               <label className="label max-w-xs">
                 Clean rows needed (%)
@@ -171,6 +184,94 @@ export default async function RulebookPage({
           )}
           <p className="muted text-xs">
             Never applies to a file with a problem that blocks the whole job, a re-upload, or one that would mail a row with a blocker or sensitive-data issue.
+          </p>
+        </section>
+
+        <section className="section space-y-3">
+          <h2 className="h-sec">Reading from PDF</h2>
+          {pdf && !pdf.available ? (
+            <p className="notice warn">
+              This needs a one-time database update. Run <code>supabase/migrations/20261220000100_pdf_extraction.sql</code> in the Supabase SQL editor, then reload.
+            </p>
+          ) : editing && pdf ? (
+            <form action={savePdfSettingsAction} className="space-y-4 text-sm">
+              {hidden()}
+              <label className="flex items-start gap-2">
+                <input type="checkbox" name="pdf_enabled" defaultChecked={pdf.settings.enabled} className="mt-1" />
+                <span>
+                  Allow PDFs for this template. Its PDFs are then read by the AI into the columns below, for a person to review before a job is made.
+                  Each PDF is sent to the AI provider: switch this on only where the client has agreed.
+                </span>
+              </label>
+
+              {pdfColumns ? (
+                <div className="space-y-1">
+                  <p className="font-medium">Label on the PDF <span className="muted font-normal">(optional: how each value is labelled on this client&apos;s PDFs, if it isn&apos;t obvious)</span></p>
+                  <table className="tbl max-w-2xl">
+                    <thead><tr><th>Column</th><th>Labelled on the PDF as</th></tr></thead>
+                    <tbody>
+                      {pdfColumns.columns.map((c, i) => (
+                        <tr key={c}>
+                          <td className="font-mono text-xs">{c}</td>
+                          <td>
+                            <input
+                              name={`pdf_label_${i}`}
+                              defaultValue={pdf.settings.labels[c] ?? ''}
+                              maxLength={80}
+                              placeholder={pdfColumns!.examples[c] ? `e.g. the label next to “${pdfColumns!.examples[c]}”` : ''}
+                              className="field !py-1"
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="muted">Upload a template CSV to this draft to label its columns.</p>
+              )}
+
+              <label className="label max-w-2xl">
+                Extra instructions <span>(optional, up to 1,000 characters)</span>
+                <textarea
+                  name="pdf_instructions"
+                  rows={3}
+                  maxLength={1000}
+                  defaultValue={pdf.settings.instructions}
+                  placeholder="e.g. Ignore the summary page at the end. Amounts are in the right-hand column."
+                  className="field"
+                />
+              </label>
+
+              <label className="label max-w-md">
+                AI model for this template&apos;s PDFs
+                <select name="pdf_model" defaultValue={models.some((m) => m.id === pdf.settings.model) ? pdf.settings.model : ''} className="field">
+                  {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                </select>
+              </label>
+              {models.length === 1 && <p className="muted text-xs">Choosing a model needs LLM_PROVIDER=anthropic.</p>}
+
+              <button className="btn btn-dark btn-sm">Save</button>
+            </form>
+          ) : (
+            <p className="text-sm">
+              {pdf?.settings.enabled ? (
+                <>
+                  On.{' '}
+                  {[
+                    `${Object.keys(pdf.settings.labels).length} column label${Object.keys(pdf.settings.labels).length === 1 ? '' : 's'}`,
+                    pdf.settings.instructions ? 'extra instructions' : 'no extra instructions',
+                    `model: ${pdf.settings.model ? modelLabel(pdf.settings.model) : 'app default'}`,
+                  ].join(', ')}
+                  .
+                </>
+              ) : (
+                "Off. PDFs can't be uploaded for this template."
+              )}
+            </p>
+          )}
+          <p className="muted text-xs">
+            Like every setting here, a change is made in a draft and applies once it is published.
           </p>
         </section>
 

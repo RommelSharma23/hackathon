@@ -1,5 +1,6 @@
 import 'server-only';
 import { isMissingColumn, parseAutoApproval } from './auto-approval-config';
+import { isMissingPdfColumn, PDF_OFF } from './pdf-settings';
 import { DelimiterError, resolveDelimiter } from './csv-delimiter';
 import { convertTextToRules } from './extract-rules';
 import type { ParsedField } from './field-lines';
@@ -82,6 +83,8 @@ export interface NewTemplateResult {
   newClient: boolean;
   /** false when auto-approval was asked for but the database update for it has not been run. */
   autoApprovalSaved: boolean;
+  /** false when PDFs were asked for but the database update for the PDF settings has not been run. */
+  pdfSaved: boolean;
   /** The business rules typed on the form, if any. `error` is set when the AI step could not run. */
   businessRules: { added: number; skipped: { name: string; reason: string }[]; approved: boolean; error?: string } | null;
 }
@@ -185,24 +188,33 @@ export async function createTemplate(args: { formData: FormData; actorId: string
     // Only sent when switched on, so a template without auto-approval never depends on the extra columns.
     const auto = parseAutoApproval(f);
     const baseVersion = { rulebook_id: rulebook.id, version: 1, status: 'draft', template_version_id: tv.id, notes: 'Created with the template', created_by: actorId };
-    let version: { id: string };
-    let autoApprovalSaved = true;
-    try {
-      version = await insert<{ id: string }>('rulebook_versions', {
-        ...baseVersion,
-        ...(auto.enabled ? { auto_approve_enabled: true, auto_approve_min_clean_pct: auto.minCleanPct } : {}),
-      });
-    } catch (e) {
-      if (!auto.enabled || !isMissingColumn(e instanceof Error ? e.message : undefined)) throw e;
-      // The auto-approval columns do not exist yet. Make the template anyway, without that setting.
-      version = await insert<{ id: string }>('rulebook_versions', baseVersion);
-      autoApprovalSaved = false;
+    const pdfWanted = str('pdf_enabled') === 'on';
+    let version: { id: string } | undefined;
+    let autoApprovalSaved = auto.enabled;
+    let pdfSaved = pdfWanted;
+    // Optional settings are only sent when switched on. If one's column doesn't exist yet (its SQL update
+    // hasn't been run), make the template anyway without that setting, and say so.
+    for (let attempt = 0; !version; attempt++) {
+      try {
+        version = await insert<{ id: string }>('rulebook_versions', {
+          ...baseVersion,
+          ...(autoApprovalSaved ? { auto_approve_enabled: true, auto_approve_min_clean_pct: auto.minCleanPct } : {}),
+          ...(pdfSaved ? { pdf_extraction: { ...PDF_OFF, enabled: true } } : {}),
+        });
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : undefined;
+        if (attempt < 2 && autoApprovalSaved && isMissingColumn(msg)) autoApprovalSaved = false;
+        else if (attempt < 2 && pdfSaved && isMissingPdfColumn(msg)) pdfSaved = false;
+        else throw e;
+      }
     }
+    autoApprovalSaved = autoApprovalSaved || !auto.enabled;
+    pdfSaved = pdfSaved || !pdfWanted;
 
     const rules = starterRules(fields, version.id, actorId, transforms, str('starter_rules') === 'on');
     if (rules.length) must(await sb.from('rules').insert(rules).select('id'));
 
-    await audit(actorId, 'template.created', 'rulebook', rulebook.id, { template: templateName, client: clientName, newClient, fields: fields.length, rules: rules.length, autoApproval: auto.enabled ? auto.minCleanPct : null });
+    await audit(actorId, 'template.created', 'rulebook', rulebook.id, { template: templateName, client: clientName, newClient, fields: fields.length, rules: rules.length, autoApproval: auto.enabled ? auto.minCleanPct : null, pdf: pdfWanted && pdfSaved });
 
     // Business rules typed in plain English go through the AI. The template already exists, so a failure here
     // is reported, not thrown: the person keeps their template and can retry on the rulebook page.
@@ -217,7 +229,7 @@ export async function createTemplate(args: { formData: FormData; actorId: string
         businessRules = { added: 0, skipped: [], approved, error: e instanceof Error ? e.message : 'The AI step failed.' };
       }
     }
-    return { rulebookId: rulebook.id, fields: fields.length, rules: rules.length, transformed: transforms.size, newClient, autoApprovalSaved, businessRules };
+    return { rulebookId: rulebook.id, fields: fields.length, rules: rules.length, transformed: transforms.size, newClient, autoApprovalSaved, pdfSaved, businessRules };
   } catch (e) {
     // Deleting the client or template cascades to everything made under it.
     const roots = made.filter((m) => m.table === 'clients').concat(made.filter((m) => m.table === 'templates'), made.filter((m) => m.table === 'rulebooks'));

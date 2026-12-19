@@ -186,29 +186,19 @@ body {
   margin: 0 auto;
   padding: 2rem 1.5rem 5rem;
 }
-.shell {
-  display: grid;
-  grid-template-columns: 16rem minmax(0, 1fr);
-  gap: 2.25rem;
-  align-items: start;
+/* ---------- job ticket + milestone bar (top of every job page) ---------- */
+.milestones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--rule);
 }
-@media (max-width: 900px) {
-  .shell {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
+.ticket {
+  min-width: 12rem;
+  max-width: 20rem;
 }
-.rail {
-  position: sticky;
-  top: 1.5rem;
-}
-@media (max-width: 900px) {
-  .rail {
-    position: static;
-  }
-}
-
-/* ---------- job ticket + step tracker ---------- */
 .ticket-name {
   font-size: 1.05rem;
   font-weight: 700;
@@ -223,29 +213,43 @@ body {
 }
 .steps {
   list-style: none;
-  margin: 1.1rem 0 0;
+  margin: 0;
   padding: 0;
-  position: relative;
+  display: flex;
+  flex: 1 1 28rem;
+  min-width: 0;
+  overflow-x: auto;
 }
-.steps::before {
+.step {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 5.5rem;
+}
+/* The line joining this step's circle to the one before it. */
+.step + .step::before {
   content: '';
   position: absolute;
-  left: 0.85rem;
-  top: 0.9rem;
-  bottom: 0.9rem;
-  width: 2px;
+  top: calc(0.875rem - 1px);
+  right: calc(50% + 0.875rem);
+  left: calc(-50% + 0.875rem);
+  height: 2px;
   background: var(--rule);
   border-radius: 2px;
+}
+.step[data-state='done'] + .step::before {
+  background: var(--green);
 }
 .step a {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0.3rem 0.4rem 0.3rem 0;
+  gap: 0.35rem;
+  padding: 0 0.25rem;
   color: var(--key-soft);
   text-decoration: none;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  text-align: center;
   border-radius: 8px;
 }
 .step a:hover {
@@ -265,6 +269,9 @@ body {
   font-size: 0.74rem;
   font-weight: 700;
   color: var(--key-soft);
+}
+.step-label {
+  white-space: nowrap;
 }
 .step[data-state='done'] .step-n {
   background: var(--green);
@@ -286,6 +293,41 @@ body {
 }
 .step[aria-current='page'] .step-n {
   box-shadow: 0 0 0 3px var(--sheet), 0 0 0 5px var(--cyan);
+}
+
+/* ---------- the three parts of the Release step ---------- */
+.stage {
+  scroll-margin-top: 1.5rem;
+}
+.stage-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.stage-n {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 2px solid var(--rule-strong);
+  color: var(--key-soft);
+  background: var(--sheet);
+}
+.stage[data-state='done'] .stage-n {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.stage[data-state='now'] .stage-n {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #fff;
+}
+.stage[data-state='todo'] .stage-body {
+  opacity: 0.6;
 }
 
 /* ---------- type ---------- */
@@ -636,4 +678,169 @@ body:has(.login) {
 }
 @media (prefers-reduced-motion: reduce) {
   .logo-rays line { animation: none; }
+}
+
+/* Preview pieces: as many columns as fit, so more pieces means a wider grid, not a longer page. */
+.piece-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+/* PDF extraction review: a grid of editable cells. */
+.extract-tbl td {
+  padding: 0.2rem 0.3rem;
+  vertical-align: middle;
+}
+.extract-cell {
+  width: auto;
+  min-width: 4rem;
+  padding: 0.2rem 0.35rem;
+  font: inherit;
+  font-size: 0.82rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--sheet);
+}
+.extract-cell:focus {
+  outline: 2px solid var(--cyan);
+  outline-offset: -1px;
+}
+.extract-cell[data-state='unsure'] {
+  border-color: var(--yellow);
+  box-shadow: inset 0 0 0 1px var(--yellow);
+}
+.extract-cell[data-state='blank'] {
+  border-color: var(--magenta);
+  box-shadow: inset 0 0 0 1px var(--magenta);
+}
+.extract-cell:disabled {
+  background: transparent;
+  border-color: transparent;
+}
+.extract-noted td:first-child {
+  box-shadow: inset 3px 0 0 var(--yellow);
+}
+
+/* ---------- dashboard ---------- */
+.dash-top {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .dash-top {
+    grid-template-columns: 1fr;
+  }
+}
+.dash-n {
+  display: inline-grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  background: var(--key);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  vertical-align: 0.05em;
+}
+.dash-kinds {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: var(--stock);
+  border: 1px solid var(--rule);
+  font-size: 0.83rem;
+  color: var(--key-soft);
+}
+.dash-kinds strong {
+  color: var(--key);
+}
+.dash-queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.dash-queue a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  color: var(--key);
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+.dash-queue a:hover {
+  background: var(--stock);
+  border-color: var(--rule);
+}
+.dash-queue a[aria-current='true'] {
+  background: var(--cyan-wash);
+  border-color: var(--cyan);
+}
+.dash-count {
+  display: grid;
+  place-items: center;
+  min-width: 2.1rem;
+  height: 2.1rem;
+  padding: 0 0.4rem;
+  border-radius: 8px;
+  background: var(--key);
+  color: #fff;
+  font-weight: 700;
+  font-size: 1rem;
+}
+.dash-queue a[data-empty] {
+  color: var(--key-soft);
+}
+.dash-queue a[data-empty] .dash-count {
+  background: var(--stock);
+  color: var(--key-soft);
+  border: 1px solid var(--rule);
+}
+.dash-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 9px;
+  background: var(--stock);
+  border: 1px solid var(--rule);
+}
+.dash-tabs a {
+  padding: 0.3rem 0.75rem;
+  border-radius: 7px;
+  font-size: 0.85rem;
+  color: var(--key-soft);
+  text-decoration: none;
+}
+.dash-tabs a[aria-current='page'] {
+  background: var(--sheet);
+  color: var(--key);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+.dash-progress {
+  display: flex;
+  gap: 3px;
+  width: 6.5rem;
+}
+.dash-progress i {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--rule);
+}
+.dash-progress i[data-state='done'] {
+  background: var(--green);
+}
+.dash-progress i[data-state='now'] {
+  background: var(--cyan);
 }

@@ -45,7 +45,7 @@ export async function POST(req: Request) {
       actor_id: userId, action: 'inbox.uploaded', entity_type: 'job', entity_id: r.jobId, before: null,
       after: { file: file.name, autoApproved: r.autoApproved, via: 'api' },
     });
-    return Response.json({ jobId: r.jobId, autoApproved: r.autoApproved, duplicateOf: r.duplicateOf });
+    return Response.json({ jobId: r.jobId, autoApproved: r.autoApproved, autoNote: r.autoNote, duplicateOf: r.duplicateOf });
   } catch (e) {
     if (e instanceof UserError) return Response.json({ error: e.message }, { status: 422 });
     return Response.json({ error: 'The file could not be processed.' }, { status: 500 });

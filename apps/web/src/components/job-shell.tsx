@@ -6,8 +6,8 @@ import { AppHeader } from './app-header';
 export type StepKey = (typeof JOB_STEPS)[number][0];
 
 /**
- * Every job page sits in this shell: a left rail that works as the job's ticket (name,
- * client, where it is) with the seven steps as a numbered tracker, and the page beside it.
+ * Every job page sits in this shell: the job's ticket (name, client, where it is) above a
+ * numbered milestone bar across the top, and the page below it at full width.
  * The numbers are real: a job moves through these steps in order.
  */
 export async function JobShell(props: {
@@ -22,13 +22,15 @@ export async function JobShell(props: {
   return (
     <>
       <AppHeader />
-      <div className="page shell">
-        <aside className="rail" aria-label="Job progress">
-          <p className="ticket-name">{props.name}</p>
-          <p className="ticket-meta">
-            {props.clientName ? `${props.clientName}, ` : ''}
-            {props.status.replace('_', ' ')}
-          </p>
+      <div className="page space-y-8">
+        <nav className="milestones" aria-label="Job progress">
+          <div className="ticket">
+            <p className="ticket-name">{props.name}</p>
+            <p className="ticket-meta">
+              {props.clientName ? `${props.clientName}, ` : ''}
+              {props.status.replace('_', ' ')}
+            </p>
+          </div>
           <ol className="steps">
             {JOB_STEPS.map(([key, label], i) => (
               <li
@@ -39,12 +41,12 @@ export async function JobShell(props: {
               >
                 <Link href={`/jobs/${props.jobId}/${key}`}>
                   <span className="step-n">{i < now ? '✓' : i + 1}</span>
-                  {label}
+                  <span className="step-label">{label}</span>
                 </Link>
               </li>
             ))}
           </ol>
-        </aside>
+        </nav>
         <main className="min-w-0 space-y-6">{props.children}</main>
       </div>
     </>

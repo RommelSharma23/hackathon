@@ -47,7 +47,7 @@ export async function approvalAction(formData: FormData) {
       comment: String(formData.get('comment') ?? ''),
       actorId: u.id,
     });
-    const next = !approve ? `/jobs/${jid(formData)}/resolve` : msg.includes('Next: preview') ? `/jobs/${jid(formData)}/preview` : `/jobs/${jid(formData)}/approve`;
+    const next = !approve ? `/jobs/${jid(formData)}/resolve` : msg.includes('Next: preview') ? `/jobs/${jid(formData)}/release?at=preview#preview` : `/jobs/${jid(formData)}/approve`;
     return { notice: msg, next };
   });
 }
@@ -55,7 +55,7 @@ export async function approvalAction(formData: FormData) {
 export async function confirmPreviewAction(formData: FormData) {
   await run(formData, async (u) => {
     await confirmPreview({ jobId: jid(formData), actorId: u.id, proceedReason: String(formData.get('proceed_reason') ?? '') });
-    return { notice: 'Preview confirmed. Ready to release.', next: `/jobs/${jid(formData)}/release` };
+    return { notice: 'Preview confirmed. Ready to release.', next: `/jobs/${jid(formData)}/release?at=release#release` };
   });
 }
 

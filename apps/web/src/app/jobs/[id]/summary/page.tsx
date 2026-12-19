@@ -23,8 +23,9 @@ interface IssueRow {
 const RANK: Record<Severity, number> = { info: 1, warning: 2, blocker: 3 };
 const INK: Record<Severity, string> = { blocker: 'var(--magenta)', warning: 'var(--yellow)', info: 'var(--cyan)' };
 
-export default async function Summary({ params }: { params: Promise<{ id: string }> }) {
+export default async function Summary({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ auto?: string }> }) {
   const { id } = await params;
+  const { auto } = await searchParams;
   const sb = db();
   const job = (
     await sb
@@ -88,6 +89,8 @@ export default async function Summary({ params }: { params: Promise<{ id: string
         <h1 className="h-page">Summary</h1>
         <p className="lede mt-1">What the checks found in this file, before anyone changes anything.</p>
       </header>
+
+      {auto && <p role="status" className="notice warn">{auto}</p>}
 
       {job.duplicate_of_job_id && (
         <p className="notice warn">

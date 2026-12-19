@@ -129,8 +129,8 @@ export default async function NewTemplate({ searchParams }: { searchParams: Prom
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" name="auto_approve" className="mt-1" />
               <span>
-                Approve a file automatically, with no person, when enough of its rows are clean. Decide and Approve are done by the system.
-                Preview and Release still need a person. Off by default.
+                Run a file all the way through automatically, with no person, when enough of its rows are clean: the system decides, approves,
+                confirms the preview, releases and closes out the job. It stops at Preview for a person if the preview finds values that would print badly. Off by default.
               </span>
             </label>
             <label className="label max-w-xs">
@@ -140,6 +140,20 @@ export default async function NewTemplate({ searchParams }: { searchParams: Prom
             <p className="muted text-xs">
               Flagged rows that a rule says to hold go to the Exceptions queue. A file is never approved automatically if it has a problem that blocks the whole job,
               is a re-upload, or would mail a row with a blocker or sensitive-data issue. You can change this later on the rulebook page, in a draft.
+            </p>
+          </section>
+
+          <section className="sheet space-y-3">
+            <h2 className="h-sec">Reading from PDF</h2>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="pdf_enabled" className="mt-1" />
+              <span>
+                Allow this client&apos;s data to be uploaded as PDFs. The AI reads each PDF into the template&apos;s columns, and a person reviews the rows before a job is made.
+                Each PDF is sent to the AI provider, so switch this on only where the client has agreed. Off by default.
+              </span>
+            </label>
+            <p className="muted text-xs">
+              Labels for how each column appears on the PDFs, extra instructions and the AI model can be set afterwards on the rulebook page, in a draft.
             </p>
           </section>
 

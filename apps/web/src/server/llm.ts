@@ -14,7 +14,9 @@ import Anthropic from '@anthropic-ai/sdk';
  * because a person is waiting on the result and "nothing happened" is not an answer.
  *
  * Callers decide what to send. Never put record values, client names or job names in a
- * prompt: send rule-level facts and counts only.
+ * prompt: send rule-level facts and counts only. One exception: PDF extraction (extract-pdf.ts)
+ * sends a client's PDF so the AI can read the records out of it. It runs only when a person
+ * uploads a PDF, and the upload box says the PDF goes to the AI provider.
  */
 export type LlmJsonResult = { ok: true; text: string } | { ok: false; reason: string };
 
@@ -27,6 +29,10 @@ interface AskOptions {
   timeoutReason: string;
   /** Upper bound on the answer. It also caps what one call can cost. */
   maxTokens: number;
+  /** What to say when the answer hits maxTokens. */
+  cutOffReason?: string;
+  /** A Claude model to use instead of the configured one. Ignored unless the provider is anthropic. */
+  model?: string;
 }
 
 const DEFAULT_MODEL = { anthropic: 'claude-haiku-5-5', gemini: 'gemini-3.5-flash-lite' } as const;
@@ -57,9 +63,9 @@ export const llmConfigured = () => readConfig().ok;
  * Ask the model to read a PDF and answer in JSON.
  * The PDF is sent to the provider, so callers must only use this where the user chose to do that.
  */
-export async function generateJsonFromPdf(args: { prompt: string; pdf: Buffer; timeoutMs?: number }): Promise<LlmJsonResult> {
+export async function generateJsonFromPdf(args: { prompt: string; pdf: Buffer; timeoutMs?: number; maxTokens?: number; cutOffReason?: string; model?: string }): Promise<LlmJsonResult> {
   return ask([{ kind: 'pdf', base64: args.pdf.toString('base64') }, { kind: 'text', text: args.prompt }], {
-    json: true, timeoutMs: args.timeoutMs ?? 120_000, timeoutReason: 'The AI took too long to read the PDF.', maxTokens: 12_000,
+    json: true, timeoutMs: args.timeoutMs ?? 120_000, timeoutReason: 'The AI took too long to read the PDF.', maxTokens: args.maxTokens ?? 12_000, cutOffReason: args.cutOffReason, model: args.model,
   });
 }
 
@@ -80,7 +86,8 @@ export async function generateText(prompt: string, opts: { timeoutMs?: number } 
 async function ask(parts: Part[], o: AskOptions): Promise<LlmJsonResult> {
   const cfg = readConfig();
   if (!cfg.ok) return cfg;
-  const { provider, key, model } = cfg.config;
+  const { provider, key } = cfg.config;
+  const model = provider === 'anthropic' && o.model ? o.model : cfg.config.model;
   return provider === 'anthropic' ? askClaude(key, model, parts, o) : askGemini(key, model, parts, o);
 }
 
@@ -116,8 +123,15 @@ async function askClaude(key: string, model: string, parts: Part[], o: AskOption
       ...(SUPPORTS_EFFORT.test(model) ? { output_config: { effort: 'low' as const } } : {}),
       messages: [{ role: 'user', content }],
     });
+    // Counts and ids only, never prompt text, so this can be matched against the Anthropic Console's usage.
+    const u = res.usage;
+    console.info(
+      `[llm] anthropic ${res.model} in=${u.input_tokens} out=${u.output_tokens}` +
+        ` cache_write=${u.cache_creation_input_tokens ?? 0} cache_read=${u.cache_read_input_tokens ?? 0}` +
+        ` stop=${res.stop_reason} request=${res._request_id ?? '?'}`,
+    );
     if (res.stop_reason === 'refusal') return { ok: false, reason: 'The AI declined to answer that.' };
-    if (res.stop_reason === 'max_tokens') return { ok: false, reason: 'The AI answer was cut off. Try less text, or fewer pages.' };
+    if (res.stop_reason === 'max_tokens') return { ok: false, reason: o.cutOffReason ?? 'The AI answer was cut off. Try less text, or fewer pages.' };
     const text = res.content
       .map((b) => (b.type === 'text' ? b.text : ''))
       .join('')

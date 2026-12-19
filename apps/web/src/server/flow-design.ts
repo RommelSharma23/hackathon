@@ -149,6 +149,11 @@ function autoApprovalOf(source: RulebookVersionRow | undefined): Record<string, 
   return { auto_approve_enabled: s.auto_approve_enabled, auto_approve_min_clean_pct: s.auto_approve_min_clean_pct };
 }
 
+function pdfSettingsOf(source: RulebookVersionRow | undefined): Record<string, unknown> {
+  const s = source as (RulebookVersionRow & { pdf_extraction?: unknown }) | undefined;
+  return s && s.pdf_extraction !== undefined ? { pdf_extraction: s.pdf_extraction } : {};
+}
+
 /** Create the next draft as a copy of the latest published version (rules, lists, template link). */
 export async function startDraft(rulebookId: string, actorId: string): Promise<string> {
   const sb = db();
@@ -169,6 +174,8 @@ export async function startDraft(rulebookId: string, actorId: string): Promise<s
         created_by: actorId,
         // Carry the auto-approval setting forward. Absent (undefined) until the SQL update is run.
         ...autoApprovalOf(source),
+        // Same for how its PDFs are read.
+        ...pdfSettingsOf(source),
       })
       .select('id')
       .single(),

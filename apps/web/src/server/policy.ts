@@ -13,8 +13,8 @@ export const REQUIRE_SECOND_APPROVER = false;
 
 /**
  * Auto-approval. Right after an upload is checked, a job whose rows are clean enough is
- * decided and approved by the system, with no person in the loop. Preview and Release
- * still need a person.
+ * decided, approved, previewed, released and closed out by the system, with no person in the
+ * loop. It stops at Preview for a person when the preview finds merge-field problems.
  *
  * Each rulebook version opts in and sets its own threshold (New template, or the Auto-approval
  * section of a draft). This is only the master switch: false turns it off for every rulebook.

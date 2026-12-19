@@ -1,6 +1,8 @@
 'use server';
 
 import { parseAutoApproval, saveAutoApproval } from '@/server/auto-approval-config';
+import { parsePdfSettings, readTemplateColumns, savePdfSettings } from '@/server/pdf-settings';
+import { db } from '@/server/supabase';
 import { guardedRedirect } from '@/server/guarded';
 import {
   addTemplateField,
@@ -50,6 +52,19 @@ export async function saveAutoApprovalAction(formData: FormData) {
   await run(formData, async (u) => {
     await saveAutoApproval(versionId(formData), parseAutoApproval(formData), u.id);
     return 'Auto-approval setting saved to the draft. It applies once the draft is published.';
+  });
+}
+
+export async function savePdfSettingsAction(formData: FormData) {
+  await run(formData, async (u) => {
+    const id = versionId(formData);
+    const v = (await db().from('rulebook_versions').select('template_version_id').eq('id', id).maybeSingle()).data as { template_version_id: string | null } | null;
+    if (!v?.template_version_id) throw new UserError('This draft has no template CSV, so there are no columns to label.');
+    // Columns come from the template itself, never from the form, so a label can only be set for a real column.
+    const { columns } = await readTemplateColumns(v.template_version_id);
+    const s = parsePdfSettings(formData, columns);
+    await savePdfSettings(id, s, u.id);
+    return `PDF settings saved to the draft${s.enabled ? '' : ' (PDFs off)'}. They apply once the draft is published.`;
   });
 }
 

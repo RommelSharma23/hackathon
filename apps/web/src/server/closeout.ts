@@ -93,8 +93,8 @@ async function writeMemo(actions: ClientAction[], outcome: string): Promise<stri
   return ai ? `${ai}\n\n(Draft written by AI from rule statistics only. Review before sending.)` : `${fallbackMemo(actions, outcome)}\n\n(AI was unavailable, so this memo was written from the rules directly.)`;
 }
 
-export async function closeJob(args: { jobId: string; actorId: string }) {
-  const { jobId, actorId } = args;
+export async function closeJob(args: { jobId: string; actorId: string; auto?: boolean }) {
+  const { jobId, actorId, auto } = args;
   const sb = db();
 
   const job = (
@@ -165,7 +165,7 @@ export async function closeJob(args: { jobId: string; actorId: string }) {
 
   must(await sb.from('close_outs').insert({ job_id: jobId, root_cause_memo: memo, handover_note: handover, client_actions: actions }).select('id'));
   must(await sb.from('jobs').update({ status: 'closed', closed_at: new Date().toISOString() }).eq('id', jobId).select('id'));
-  await audit(actorId, jobId, { clientActions: actions.length, autonomy });
+  await audit(actorId, jobId, { clientActions: actions.length, autonomy, ...(auto ? { auto: true } : {}) });
   return { clientActions: actions.length, autonomy };
 }
 

@@ -363,7 +363,8 @@ export async function loadPreviewView(jobId: string) {
   return { ctx, decision, view: { fields, count: recs.length, problems, picks } };
 }
 
-export async function confirmPreview(args: { jobId: string; actorId: string; proceedReason: string }) {
+/** `auto` marks a step the system took under auto-approval, so the audit log does not credit a person with it. */
+export async function confirmPreview(args: { jobId: string; actorId: string; proceedReason: string; auto?: boolean }) {
   const view = await loadPreviewView(args.jobId);
   if (!view) throw new UserError('That job no longer exists.');
   if (view.ctx.job.status !== 'previewing') throw new UserError('This job is not at the preview step.');
@@ -372,7 +373,7 @@ export async function confirmPreview(args: { jobId: string; actorId: string; pro
   if (problems > 0 && reason.length < 10)
     throw new UserError(`${problems} merge-field problem${problems === 1 ? '' : 's'} found. To continue anyway, give a reason of at least 10 characters, or send the job back to fix them.`);
   must(await db().from('jobs').update({ status: 'releasing' }).eq('id', args.jobId).select('id'));
-  await audit(args.actorId, 'preview.confirmed', 'job', args.jobId, null, { mergeProblems: problems, proceedReason: reason || null });
+  await audit(args.actorId, 'preview.confirmed', 'job', args.jobId, null, { mergeProblems: problems, proceedReason: reason || null, ...(args.auto ? { auto: true } : {}) });
 }
 
 // ------------------------------------------------------------ step 8: release
@@ -408,8 +409,8 @@ export async function loadReleaseView(jobId: string) {
   return { ctx, decision, release, plan };
 }
 
-export async function releaseJob(args: { jobId: string; actorId: string }) {
-  const { jobId, actorId } = args;
+export async function releaseJob(args: { jobId: string; actorId: string; auto?: boolean }) {
+  const { jobId, actorId, auto } = args;
   const sb = db();
   const view = await loadReleaseView(jobId);
   if (!view) throw new UserError('That job no longer exists.');
@@ -482,7 +483,7 @@ export async function releaseJob(args: { jobId: string; actorId: string }) {
     '',
     `EDITS (${edits.length}): ${edits.filter((e) => e.source === 'manual').length} manual, ${edits.filter((e) => e.source === 'address_suggestion').length} from address suggestions`,
     '',
-    `Released by ${who(actorId)} at ${now}`,
+    auto ? `Released automatically by the system (auto-approval) at ${now}, after an upload by ${who(actorId)}` : `Released by ${who(actorId)} at ${now}`,
   ].filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n');
 
   const zip = zipSync({
@@ -504,7 +505,7 @@ export async function releaseJob(args: { jobId: string; actorId: string }) {
   for (const c of chunks([...releasedIds], 200)) must(await sb.from('records').update({ status: 'released' }).in('id', c).select('id'));
   for (const c of chunks([...heldIds], 200)) must(await sb.from('records').update({ status: 'held' }).in('id', c).select('id'));
   must(await sb.from('jobs').update({ status: 'released', released_at: now }).eq('id', jobId).select('id'));
-  await audit(actorId, 'job.released', 'job', jobId, null, { released: released.length, held: held.length, path });
+  await audit(actorId, 'job.released', 'job', jobId, null, { released: released.length, held: held.length, path, ...(auto ? { auto: true } : {}) });
   return { released: released.length, held: held.length };
 }
 
