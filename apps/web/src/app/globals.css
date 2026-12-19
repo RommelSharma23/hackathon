@@ -566,3 +566,22 @@ details.disclose > .body {
   border-top: 1px solid var(--rule);
   padding: 1rem;
 }
+
+/* ---------- login: no sidebar, a single centred box ---------- */
+body:has(.login) {
+  padding-left: 0;
+}
+.login {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 2rem 1rem;
+}
+.login-box {
+  width: 100%;
+  max-width: 24rem;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+}

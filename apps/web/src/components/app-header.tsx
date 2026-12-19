@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { logoutAction } from '@/app/login/actions';
 import { getActingUser } from '@/server/acting-as';
+import { isAuthOn } from '@/server/auth';
 import { TopNav } from './top-nav';
 
 export async function AppHeader() {
@@ -7,9 +9,16 @@ export async function AppHeader() {
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <Link href="/dashboard" className="brand">Mail Data QA</Link>
+        <Link href="/dashboard" className="brand">MailPilot</Link>
         <TopNav />
-        <span className="whoami">{user ? `${user.full_name}, ${user.role.replace('_', ' ')}` : 'No user selected'}</span>
+        <div className="whoami">
+          <p>{user ? `${user.full_name}, ${user.role.replace('_', ' ')}` : 'No user selected'}</p>
+          {isAuthOn() && (
+            <form action={logoutAction}>
+              <button className="linkish !text-[var(--key-soft)]">Sign out</button>
+            </form>
+          )}
+        </div>
       </div>
     </header>
   );
