@@ -1,0 +1,29 @@
+A client sends a file. [pause] Three rows have no PIN code. [pause] Nobody notices until it prints.
+
+[pause]
+
+MailPilot checks every client file against that client's own rules [pause] before anything prints.
+
+[pause]
+
+Set up each template once. [pause] Upload a sample CSV, add data transformations, and type business rules in plain English. [pause] MailPilot turns them into checks.
+
+[pause]
+
+Then upload the day's file, CSV or PDF. [pause] In seconds you get a health score: three of twenty rows flagged, [pause] and a repeat file caught.
+
+[pause]
+
+Exceptions groups problems by cause, [pause] so you fix the source once instead of row by row, [pause] or send the client one clear note.
+
+[pause]
+
+Preview the real pieces, release seventeen to print, and hold three. [pause] With auto-approval on, clean files go straight through.
+
+[pause]
+
+No bad letters. [pause] No double mailings. [pause] And an audit trail for every job.
+
+[pause]
+
+MailPilot. [pause] Check it before it prints. [pause] mailpilot dot app.

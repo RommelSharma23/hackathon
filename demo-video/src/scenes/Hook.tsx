@@ -3,6 +3,9 @@ import { Kinetic } from '../components/Kinetic';
 import { Mesh } from '../components/Mesh';
 import { C, FONT, SNAP } from '../theme';
 
+// What is wrong with each red envelope, shown above it in a staircase so the labels don't collide.
+const FLAWS: Record<number, string> = { 17: 'Missing PIN', 18: 'Blank name', 19: 'Sent twice' };
+
 const Envelope = ({ bad, i }: { bad: boolean; i: number }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -20,6 +23,16 @@ const Envelope = ({ bad, i }: { bad: boolean; i: number }) => {
       <svg viewBox="0 0 74 52" style={{ position: 'absolute', inset: 0 }}>
         <polyline points="6,9 37,31 68,9" fill="none" stroke={bad && flag > 0.5 ? C.red : C.ruleStrong} strokeWidth="2.5" strokeLinejoin="round" />
       </svg>
+      {FLAWS[i] && (
+        <div
+          style={{
+            position: 'absolute', right: 0, bottom: 64 + (i - 17) * 40, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: 24, fontWeight: 600,
+            color: C.red, opacity: flag, transform: `translateY(${(1 - flag) * 10}px) scale(${1 / pulse})`, transformOrigin: '100% 100%',
+          }}
+        >
+          {FLAWS[i]}
+        </div>
+      )}
     </div>
   );
 };

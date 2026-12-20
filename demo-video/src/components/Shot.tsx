@@ -1,4 +1,4 @@
-import { Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Audio, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { C, FONT, SNAP, SOFT } from '../theme';
 import { WIN_H, WIN_W } from './BrowserFrame';
 
@@ -14,6 +14,8 @@ const TONE = {
   green: { dot: C.green, ring: C.green, wash: 'rgba(10,122,61,0.09)' },
   amber: { dot: C.amber, ring: C.amber, wash: 'rgba(245,166,35,0.10)' },
 };
+
+const CLICK_VOLUME = 0.9;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -69,6 +71,11 @@ export const Shot = ({ shot }: { shot: ShotDef }) => {
         })}
         {cursorEl}
       </div>
+      {cur?.click !== undefined && (
+        <Sequence from={cur.click} durationInFrames={20} layout="none">
+          <Audio src={staticFile('audio/click.wav')} volume={CLICK_VOLUME} />
+        </Sequence>
+      )}
       {shot.badges?.map((b, i) => {
         const a = spring({ frame: frame - b.at, fps, config: SNAP });
         const bob = Math.sin((frame + i * 20) / 22) * 4;
