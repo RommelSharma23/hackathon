@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation';
 import { AppHeader } from '@/components/app-header';
 import { loadRulebookDetail } from '@/server/flow-design';
 import { readAutoApproval } from '@/server/auto-approval-config';
+import { readAutomation } from '@/server/automation-settings';
+import { AutomationFields } from '@/components/automation-fields';
+import { FREQUENCIES, INCOMING_SOURCES, labelOf, OUTGOING_DESTINATIONS, OUTGOING_TRIGGERS } from '@/lib/automation-options';
 import { modelLabel, pdfModelsOffered, readPdfSettings, readTemplateColumns } from '@/server/pdf-settings';
 import { testRulebookVersion } from '@/server/rule-score';
 import {
@@ -15,6 +18,7 @@ import {
   removeFieldAction,
   reviewRuleAction,
   saveAutoApprovalAction,
+  saveAutomationAction,
   savePdfSettingsAction,
   saveListAction,
   startDraftAction,
@@ -56,6 +60,7 @@ export default async function RulebookPage({
   }
   const auto = current ? await readAutoApproval(current.id) : null;
   const pdf = current ? await readPdfSettings(current.id) : null;
+  const automation = current ? await readAutomation(current.id) : null;
   // The template's columns, to label; only needed when the draft is open for editing.
   let pdfColumns: Awaited<ReturnType<typeof readTemplateColumns>> | null = null;
   if (current?.status === 'draft' && current.template_version_id && pdf?.available) {
@@ -273,6 +278,41 @@ export default async function RulebookPage({
           <p className="muted text-xs">
             Like every setting here, a change is made in a draft and applies once it is published.
           </p>
+        </section>
+
+        <section className="section space-y-3">
+          <h2 className="h-sec">Automation</h2>
+          {editing && automation ? (
+            <form action={saveAutomationAction} className="max-w-3xl space-y-4">
+              {hidden()}
+              <AutomationFields value={automation.settings} />
+              <button className="btn btn-dark btn-sm">Save</button>
+            </form>
+          ) : automation ? (
+            <dl className="grid max-w-3xl gap-x-6 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]">
+              <dt className="muted">Incoming files</dt>
+              <dd>
+                {labelOf(INCOMING_SOURCES, automation.settings.incoming.source)}
+                {automation.settings.incoming.source !== 'manual' && (
+                  <>
+                    {automation.settings.incoming.location && <>, from <code>{automation.settings.incoming.location}</code></>}
+                    {automation.settings.incoming.pattern && <>, matching <code>{automation.settings.incoming.pattern}</code></>}
+                    , checked every {labelOf(FREQUENCIES, automation.settings.incoming.frequency).toLowerCase()}
+                    {automation.settings.incoming.archive && ', then archived'}
+                  </>
+                )}
+              </dd>
+              <dt className="muted">Outgoing files</dt>
+              <dd>
+                {labelOf(OUTGOING_DESTINATIONS, automation.settings.outgoing.destination)}, {labelOf(OUTGOING_TRIGGERS, automation.settings.outgoing.trigger).toLowerCase()}
+                {automation.settings.outgoing.location && <>, to <code>{automation.settings.outgoing.location}</code></>}
+                {automation.settings.outgoing.filename && <>, named <code>{automation.settings.outgoing.filename}</code></>}
+                {automation.settings.outgoing.includeExceptions && ', with the exceptions report'}
+                {automation.settings.outgoing.notify && <>; notify {automation.settings.outgoing.notify}</>}
+              </dd>
+            </dl>
+          ) : null}
+          <p className="muted text-xs">How the client&apos;s files arrive and where the finished files are sent. Changed in a draft, applies once published.</p>
         </section>
 
         <section className="section space-y-3">

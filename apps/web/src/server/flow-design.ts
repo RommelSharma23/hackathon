@@ -154,6 +154,11 @@ function pdfSettingsOf(source: RulebookVersionRow | undefined): Record<string, u
   return s && s.pdf_extraction !== undefined ? { pdf_extraction: s.pdf_extraction } : {};
 }
 
+function automationOf(source: RulebookVersionRow | undefined): Record<string, unknown> {
+  const s = source as (RulebookVersionRow & { automation?: unknown }) | undefined;
+  return s && s.automation !== undefined ? { automation: s.automation } : {};
+}
+
 /** Create the next draft as a copy of the latest published version (rules, lists, template link). */
 export async function startDraft(rulebookId: string, actorId: string): Promise<string> {
   const sb = db();
@@ -176,6 +181,8 @@ export async function startDraft(rulebookId: string, actorId: string): Promise<s
         ...autoApprovalOf(source),
         // Same for how its PDFs are read.
         ...pdfSettingsOf(source),
+        // And where its files come from and go to.
+        ...automationOf(source),
       })
       .select('id')
       .single(),

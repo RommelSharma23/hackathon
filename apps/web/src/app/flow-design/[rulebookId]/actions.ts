@@ -1,6 +1,7 @@
 'use server';
 
 import { parseAutoApproval, saveAutoApproval } from '@/server/auto-approval-config';
+import { parseAutomation, saveAutomation } from '@/server/automation-settings';
 import { parsePdfSettings, readTemplateColumns, savePdfSettings } from '@/server/pdf-settings';
 import { db } from '@/server/supabase';
 import { guardedRedirect } from '@/server/guarded';
@@ -52,6 +53,13 @@ export async function saveAutoApprovalAction(formData: FormData) {
   await run(formData, async (u) => {
     await saveAutoApproval(versionId(formData), parseAutoApproval(formData), u.id);
     return 'Auto-approval setting saved to the draft. It applies once the draft is published.';
+  });
+}
+
+export async function saveAutomationAction(formData: FormData) {
+  await run(formData, async (u) => {
+    await saveAutomation(versionId(formData), parseAutomation(formData), u.id);
+    return 'Automation settings saved to the draft. They apply once the draft is published.';
   });
 }
 

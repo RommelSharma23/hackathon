@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { AppHeader } from '@/components/app-header';
+import { AutomationFields } from '@/components/automation-fields';
 import { db, must } from '@/server/supabase';
 import { DELIMITER_CHOICES } from '@/server/csv-delimiter';
 import { createTemplateAction } from './actions';
@@ -155,6 +156,15 @@ export default async function NewTemplate({ searchParams }: { searchParams: Prom
             <p className="muted text-xs">
               Labels for how each column appears on the PDFs, extra instructions and the AI model can be set afterwards on the rulebook page, in a draft.
             </p>
+          </section>
+
+          <section className="sheet space-y-4">
+            <h2 className="h-sec">Automation</h2>
+            <p className="muted text-xs">
+              Set how the client&apos;s files arrive and where the finished files are sent. You can change this later on the rulebook page, in a draft.
+            </p>
+
+            <AutomationFields />
           </section>
 
           <button className="btn btn-primary">Create the template</button>
