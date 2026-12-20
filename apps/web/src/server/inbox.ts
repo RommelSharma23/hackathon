@@ -16,12 +16,14 @@ export async function listRecentImports() {
   return must(
     await db()
       .from('jobs')
-      .select('id, name, status, record_count, flagged_count, duplicate_of_job_id, created_at, clients(name)')
+      .select('id, name, status, record_count, flagged_count, duplicate_of_job_id, created_at, clients(name), template_versions(version, templates(name)), rulebook_versions(rulebook_id)')
       .eq('source', 'watched_folder')
       .order('created_at', { ascending: false })
       .limit(30),
   ) as unknown as {
     id: string; name: string; status: string; record_count: number | null; flagged_count: number | null;
     duplicate_of_job_id: string | null; created_at: string; clients: { name: string } | null;
+    template_versions: { version: number; templates: { name: string } | null } | null;
+    rulebook_versions: { rulebook_id: string } | null;
   }[];
 }
